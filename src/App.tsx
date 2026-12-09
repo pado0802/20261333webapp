@@ -1872,12 +1872,27 @@ function App() {
                 viewBox="0 0 24 24"
                 aria-hidden="true"
               >
-                <path d="M7 6H5.8a1.3 1.3 0 0 0-1.3 1.3v11.1a1.3 1.3 0 0 0 1.3 1.3h6.9V7.3A1.3 1.3 0 0 0 11.4 6H11" />
-                <path d="M7.5 6V5.1a1.4 1.4 0 0 1 1.4-1.4h.3a1.4 1.4 0 0 1 1.4 1.4V6z" />
-                <path d="m6.5 10.8 1.2 1.2 2.1-2.3" />
-                <path d="M6.6 15.5h3.7" />
-                <circle cx="18.8" cy="17.7" r="3.6" />
-                <path d="M18.8 15.7v2.1l1.3.9" />
+                <path
+                  d="M5.4 5.8h7.2a1.8 1.8 0 0 1 1.8 1.8v10.8a1.8 1.8 0 0 1-1.8 1.8H5.4a1.8 1.8 0 0 1-1.8-1.8V7.6a1.8 1.8 0 0 1 1.8-1.8Zm.2 1.8v10.8h6.8V7.6z"
+                  fill="currentColor"
+                  fillRule="evenodd"
+                  stroke="none"
+                />
+                <path
+                  d="M6.8 6V5.2a2.2 2.2 0 0 1 2.2-2.2h.2a2.2 2.2 0 0 1 2.2 2.2V6h1.2v1.5H5.6V6zM9.1 4.2a.65.65 0 1 0 0 1.3.65.65 0 0 0 0-1.3Z"
+                  fill="currentColor"
+                  fillRule="evenodd"
+                  stroke="none"
+                />
+                <path d="m6.8 10.9 1 1 1.8-2" strokeWidth="1.8" />
+                <path d="M10.3 11h1.5M6.8 15.2h5" strokeWidth="1.8" />
+                <path
+                  d="M19 13.8a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2Zm0 1.45a2.15 2.15 0 1 1 0 4.3 2.15 2.15 0 0 1 0-4.3Z"
+                  fill="currentColor"
+                  fillRule="evenodd"
+                  stroke="none"
+                />
+                <path d="M19 15.7v1.8l1.2.8" strokeWidth="1.8" />
               </svg>
               <span className="nav-label">플래너</span>
             </button>
