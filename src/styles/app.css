@@ -570,8 +570,8 @@
       width: 18px;
       height: 18px;
       background-color: currentColor;
-      mask: url("../assets/planner-sidebar-mask.png") center / auto 17px no-repeat;
-      -webkit-mask: url("../assets/planner-sidebar-mask.png") center / auto 17px no-repeat;
+      mask: url("../assets/planner-sidebar-mask.png") center / auto 17.5px no-repeat;
+      -webkit-mask: url("../assets/planner-sidebar-mask.png") center / auto 17.5px no-repeat;
     }
     .diary-sidebar-svg {
       display: block;
