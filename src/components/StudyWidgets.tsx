@@ -12,45 +12,94 @@ export function StudyTimeWidget({
   goalMinutes,
   onGoalMinutesChange,
 }: StudyTimeWidgetProps) {
+  const [editingGoal, setEditingGoal] = useState(false);
+  const [goalInput, setGoalInput] = useState(String(goalMinutes));
   const progress = Math.min(
     100,
     Math.round((totalSeconds / Math.max(60, goalMinutes * 60)) * 100),
   );
+  const goalHours = String(Math.floor(goalMinutes / 60)).padStart(2, "0");
+  const goalRemainder = String(goalMinutes % 60).padStart(2, "0");
+
+  function submitGoal(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const minutes = Number(goalInput);
+    if (!Number.isFinite(minutes)) return;
+
+    onGoalMinutesChange(Math.min(1440, Math.max(10, Math.round(minutes))));
+    setEditingGoal(false);
+  }
 
   return (
     <div className="today-clean-wrap">
-        <div className="today-hms-hero">{formatTime(totalSeconds)}</div>
-        <div className="today-goal-compact">
-          <div
-            className="goal-track"
-            role="progressbar"
-            aria-label="일일 공부 목표 달성률"
-            aria-valuenow={progress}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          >
-            <div className="goal-fill" style={{ width: `${progress}%` }} />
+      <div className="today-hms-hero">{formatTime(totalSeconds)}</div>
+      <div className="today-goal-line">
+        <span className="today-goal-caption">오늘의 목표 시간</span>
+        {editingGoal ? (
+          <form className="today-goal-edit-form" onSubmit={submitGoal}>
+            <input
+              type="number"
+              className="today-goal-input"
+              min={10}
+              max={1440}
+              step={1}
+              value={goalInput}
+              onChange={(event) => setGoalInput(event.target.value)}
+              aria-label="하루 공부 목표 분"
+              required
+              autoFocus
+            />
+            <button type="submit" className="today-goal-action" aria-label="목표 시간 저장">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m5 12 4 4L19 6" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="today-goal-action"
+              aria-label="목표 시간 변경 취소"
+              onClick={() => setEditingGoal(false)}
+            >
+              ×
+            </button>
+          </form>
+        ) : (
+          <div className="today-goal-value-group">
+            <strong className="today-goal-value">
+              {goalHours}시간 {goalRemainder}분
+            </strong>
+            <button
+              type="button"
+              className="today-goal-action"
+              aria-label="목표 시간 변경"
+              title="목표 시간 변경"
+              onClick={() => {
+                setGoalInput(String(goalMinutes));
+                setEditingGoal(true);
+              }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m14 4 6 6M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" />
+              </svg>
+            </button>
           </div>
-          <div className="today-goal-footer">
-            <span>목표 {goalMinutes}분 · {progress}%</span>
-            <label style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
-              <span>목표(분)</span>
-              <input
-                type="number"
-                className="goal-min-input"
-                min={10}
-                max={1440}
-                value={goalMinutes}
-                onChange={(event) =>
-                  onGoalMinutesChange(
-                    Math.min(1440, Math.max(10, Number(event.target.value) || 240)),
-                  )
-                }
-                aria-label="하루 공부 목표 분"
-              />
-            </label>
-          </div>
-        </div>
+        )}
+      </div>
+      <div className="today-goal-divider" />
+      <div className="today-goal-summary">
+        <span>목표 달성률</span>
+        <strong>{progress}%</strong>
+      </div>
+      <div
+        className="goal-track"
+        role="progressbar"
+        aria-label="일일 공부 목표 달성률"
+        aria-valuenow={progress}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div className="goal-fill" style={{ width: `${progress}%` }} />
+      </div>
     </div>
   );
 }

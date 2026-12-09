@@ -2349,8 +2349,8 @@
       border-color: color-mix(in srgb, var(--accent-color) 32%, var(--border-subtle));
     }
     .widget-card.minimized {
-      height: 36px !important;
-      min-height: 36px !important;
+      height: auto !important;
+      min-height: max(36px, calc(31.5px * var(--font-scale) + 2px)) !important;
     }
     .widget-card.minimized .widget-body,
     .widget-card.minimized .resize-handle {
@@ -2361,12 +2361,14 @@
     }
 
     .widget-header {
-      height: 34px;
+      height: auto;
+      min-height: max(34px, calc(31.5px * var(--font-scale)));
       padding: 0 26px 0 11px;
       display: flex;
       align-items: center;
       justify-content: flex-start;
       gap: 7px;
+      line-height: 1.2;
       background: rgba(var(--card-rgb), 0.25);
       border-bottom: 1px solid var(--border-subtle);
       cursor: grab;
@@ -2398,6 +2400,7 @@
       letter-spacing: 0.02em;
       color: var(--text-sub);
       text-shadow: var(--text-halo);
+      line-height: 1.2;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -2419,7 +2422,7 @@
 
     .resize-handle-tr {
       position: absolute;
-      top: 5px;
+      top: 7px;
       right: 6px;
       width: 18px;
       height: 18px;
@@ -2484,29 +2487,92 @@
       flex: 1;
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      gap: 8px;
-      text-align: center;
+      justify-content: space-between;
+      align-items: stretch;
+      gap: 4px;
+      text-align: left;
       min-height: 0;
     }
     .today-hms-hero {
-      font-size: calc(2.45rem * var(--font-scale));
+      font-size: clamp(32px, calc(2.45rem * var(--font-scale)), 56px);
       font-weight: 900;
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.03em;
       color: var(--text-main);
       line-height: 1.05;
+      text-align: center;
     }
-    .today-goal-compact {
-      width: 100%;
+    .today-goal-line {
       display: flex;
-      flex-direction: column;
-      gap: 4px;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-width: 0;
+      flex-wrap: wrap;
+      font-size: calc(0.72rem * var(--font-scale));
+    }
+    .today-goal-caption {
+      color: var(--text-sub);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .today-goal-value-group,
+    .today-goal-edit-form {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .today-goal-value {
+      color: var(--text-main);
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .today-goal-action {
+      width: 25px;
+      height: 25px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      background: rgba(var(--card-rgb), 0.9);
+      color: var(--text-sub);
+      font: inherit;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .today-goal-action svg {
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .today-goal-input {
+      width: 62px;
+      height: 25px;
+      padding: 0 4px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      background: rgba(var(--card-rgb), 0.9);
+      color: var(--text-main);
+      font-size: calc(0.7rem * var(--font-scale));
+      font-weight: 700;
+      text-align: center;
+    }
+    .today-goal-divider {
+      width: 100%;
+      height: 1px;
+      flex-shrink: 0;
+      margin: 2px 0;
+      background: var(--border-subtle);
     }
     .goal-track {
       width: 100%;
-      height: 7px;
+      height: 5px;
+      flex-shrink: 0;
       border-radius: 999px;
       background: var(--accent-soft);
       overflow: hidden;
@@ -2517,25 +2583,17 @@
       background: var(--accent-color);
       transition: width 0.25s ease;
     }
-    .today-goal-footer {
+    .today-goal-summary {
       display: flex;
       align-items: center;
       justify-content: space-between;
       font-size: calc(0.72rem * var(--font-scale));
-      font-weight: 700;
       color: var(--text-sub);
     }
-    .goal-min-input {
-      width: 52px;
-      height: 22px;
-      padding: 0 5px;
-      border-radius: 6px;
-      border: 1px solid var(--border-subtle);
-      background: rgba(var(--card-rgb), 0.9);
-      color: var(--text-main);
-      font-size: calc(0.7rem * var(--font-scale));
+    .today-goal-summary strong {
+      color: var(--accent-color);
+      font-size: calc(0.9rem * var(--font-scale));
       font-weight: 700;
-      text-align: center;
     }
 
     .integrated-timer-top {
@@ -3592,8 +3650,8 @@
         min-height: 156px;
       }
       .widget-card.minimized {
-        min-height: 38px !important;
-        height: 38px !important;
+        min-height: max(38px, calc(31.5px * var(--font-scale) + 2px)) !important;
+        height: auto !important;
       }
       .resize-handle {
         display: none !important;
