@@ -566,8 +566,20 @@
       stroke-linejoin: round;
     }
     .planner-sidebar-svg {
-      width: 20px;
-      height: 20px;
+      display: block;
+      width: 18px;
+      height: 18px;
+      background-color: currentColor;
+      mask: url("../assets/planner-sidebar-mask.png") center / auto 16px no-repeat;
+      -webkit-mask: url("../assets/planner-sidebar-mask.png") center / auto 16px no-repeat;
+    }
+    .diary-sidebar-svg {
+      display: block;
+      width: 18px;
+      height: 18px;
+      background-color: currentColor;
+      mask: url("../assets/diary-sidebar-mask.png") center / auto 16px no-repeat;
+      -webkit-mask: url("../assets/diary-sidebar-mask.png") center / auto 16px no-repeat;
     }
     .calendar-sidebar-svg {
       width: 17px;

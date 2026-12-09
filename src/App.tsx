@@ -1867,33 +1867,7 @@ function App() {
               className="sidebar-nav-btn"
               onClick={() => setMainView("planner")}
             >
-              <svg
-                className="sidebar-svg planner-sidebar-svg"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path
-                  d="M5.4 5.8h7.2a1.8 1.8 0 0 1 1.8 1.8v10.8a1.8 1.8 0 0 1-1.8 1.8H5.4a1.8 1.8 0 0 1-1.8-1.8V7.6a1.8 1.8 0 0 1 1.8-1.8Zm.2 1.8v10.8h6.8V7.6z"
-                  fill="currentColor"
-                  fillRule="evenodd"
-                  stroke="none"
-                />
-                <path
-                  d="M6.8 6V5.2a2.2 2.2 0 0 1 2.2-2.2h.2a2.2 2.2 0 0 1 2.2 2.2V6h1.2v1.5H5.6V6zM9.1 4.2a.65.65 0 1 0 0 1.3.65.65 0 0 0 0-1.3Z"
-                  fill="currentColor"
-                  fillRule="evenodd"
-                  stroke="none"
-                />
-                <path d="m6.8 10.9 1 1 1.8-2" strokeWidth="1.8" />
-                <path d="M10.3 11h1.5M6.8 15.2h5" strokeWidth="1.8" />
-                <path
-                  d="M19 13.8a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2Zm0 1.45a2.15 2.15 0 1 1 0 4.3 2.15 2.15 0 0 1 0-4.3Z"
-                  fill="currentColor"
-                  fillRule="evenodd"
-                  stroke="none"
-                />
-                <path d="M19 15.7v1.8l1.2.8" strokeWidth="1.8" />
-              </svg>
+              <span className="sidebar-svg planner-sidebar-svg" aria-hidden="true" />
               <span className="nav-label">플래너</span>
             </button>
             <button
@@ -1914,7 +1888,7 @@ function App() {
               className="sidebar-nav-btn"
               onClick={() => setMainView("diary")}
             >
-              <svg className="sidebar-svg" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+              <span className="sidebar-svg diary-sidebar-svg" aria-hidden="true" />
               <span className="nav-label">일기</span>
             </button>
           </nav>
