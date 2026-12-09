@@ -10,7 +10,6 @@ type MiniCalendarWidgetProps = {
   onSelectDate: (date: string) => void;
   onChangeMonth: (month: string) => void;
   onAddMemo: (date: string, text: string) => void;
-  onOpenCalendar: () => void;
 };
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -27,7 +26,6 @@ export function MiniCalendarWidget({
   onSelectDate,
   onChangeMonth,
   onAddMemo,
-  onOpenCalendar,
 }: MiniCalendarWidgetProps) {
   const [memoDraft, setMemoDraft] = useState("");
   const [year, monthNumber] = month.split("-").map(Number);
@@ -38,6 +36,7 @@ export function MiniCalendarWidget({
   const monthIndex = monthNumber - 1;
   const firstDay = new Date(year, monthIndex, 1).getDay();
   const lastDate = new Date(year, monthNumber, 0).getDate();
+  const selectedMemos = memosByDate[selectedDate] ?? [];
   const days = [
     ...Array.from({ length: firstDay }, () => null),
     ...Array.from({ length: lastDate }, (_, index) => index + 1),
@@ -119,9 +118,36 @@ export function MiniCalendarWidget({
           aria-label="캘린더 메모"
           style={{ height: 24, fontSize: "0.68rem" }}
         />
-        <button type="submit" className="mini-chip-btn" style={{ height: 24, padding: "0 7px" }}>+</button>
-        <button type="button" className="mini-chip-btn" style={{ height: 24 }} onClick={onOpenCalendar}>캘린더</button>
+        <button
+          type="submit"
+          className="mini-chip-btn"
+          style={{ height: 24, padding: "0 7px" }}
+          aria-label="선택한 날짜에 메모 추가"
+        >
+          +
+        </button>
       </form>
+      {selectedMemos.length > 0 && (
+        <div className="cal-widget-selected-memos" aria-live="polite">
+          {selectedMemos.map((memo) => (
+            <div
+              className="cal-widget-selected-memo"
+              key={memo.id}
+              title={memo.text}
+              style={{
+                color: memo.color || "var(--text-main)",
+                background:
+                  memo.highlight && memo.highlight !== "transparent"
+                    ? memo.highlight
+                    : "rgba(var(--card-rgb), 0.55)",
+                borderLeftColor: memo.color || "var(--accent-color)",
+              }}
+            >
+              {memo.text}
+            </div>
+          ))}
+        </div>
+      )}
     </>
   );
 }

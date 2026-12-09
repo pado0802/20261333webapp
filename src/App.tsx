@@ -456,9 +456,9 @@ const INITIAL_WIDGETS: Record<WidgetId, WidgetLayout> = {
   focusSession: { id: "focusSession", title: "과목 & 집중 타이머", x: 334, y: 10, w: 340, h: 178, baseW: 340, baseH: 178, visible: true, minimized: false, hero: true, zIndex: 12 },
   subjectStats: { id: "subjectStats", title: "과목별 공부 시간", x: 686, y: 10, w: 270, h: 178, baseW: 270, baseH: 178, visible: true, minimized: false, hero: false, zIndex: 13 },
   todo: { id: "todo", title: "TO-DO LIST", x: 12, y: 200, w: 310, h: 184, baseW: 310, baseH: 184, visible: true, minimized: false, hero: false, zIndex: 14 },
-  calendar: { id: "calendar", title: "캘린더", x: 334, y: 212, w: 360, h: 224, baseW: 360, baseH: 224, visible: true, minimized: false, hero: false, zIndex: 15 },
+  calendar: { id: "calendar", title: "캘린더", x: 334, y: 212, w: 360, h: 400, baseW: 360, baseH: 400, visible: true, minimized: false, hero: false, zIndex: 15 },
   memo: { id: "memo", title: "메모", x: 686, y: 200, w: 270, h: 184, baseW: 270, baseH: 184, visible: true, minimized: false, hero: false, zIndex: 16 },
-  music: { id: "music", title: "MUSIC PLAYER", x: 12, y: 396, w: 460, h: 164, baseW: 460, baseH: 164, visible: true, minimized: false, hero: false, zIndex: 17 },
+  music: { id: "music", title: "MUSIC PLAYER", x: 12, y: 396, w: 310, h: 360, baseW: 310, baseH: 360, visible: true, minimized: false, hero: false, zIndex: 17 },
   room: { id: "room", title: "STUDY ROOM", x: 484, y: 396, w: 310, h: 164, baseW: 310, baseH: 164, visible: false, minimized: false, hero: false, zIndex: 18 },
 };
 
@@ -2038,7 +2038,7 @@ function App() {
                 .map((widget) => (
                   <article
                     key={widget.id}
-                    className={`widget-card${widget.hero ? " hero-widget" : ""}${widget.minimized ? " minimized" : ""}${widget.id === "studyTime" ? " study-time-widget-card" : ""}${widgetPointerActionRef.current?.id === widget.id ? " dragging-now" : ""}`}
+                    className={`widget-card${widget.hero ? " hero-widget" : ""}${widget.minimized ? " minimized" : ""}${widget.id === "studyTime" ? " study-time-widget-card" : ""}${widget.id === "calendar" ? " calendar-widget-card" : ""}${widget.id === "music" ? " music-widget-card" : ""}${widgetPointerActionRef.current?.id === widget.id ? " dragging-now" : ""}`}
                     style={{
                       left: `${widget.x}px`,
                       top: `${widget.y}px`,
@@ -2121,7 +2121,6 @@ function App() {
                           onSelectDate={selectDate}
                           onChangeMonth={setCalendarMonth}
                           onAddMemo={addCalendarMemo}
-                          onOpenCalendar={() => setMainView("calendar")}
                         />
                       )}
                       {widget.id === "music" && (

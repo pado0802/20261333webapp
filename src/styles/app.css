@@ -693,7 +693,8 @@
       display: flex;
       align-items: stretch;
       justify-content: center;
-      overflow: hidden;
+      overflow-y: auto;
+      overflow-x: hidden;
       pointer-events: none;
     }
 
@@ -716,9 +717,10 @@
       position: relative;
       width: 100%;
       height: 100%;
+      min-height: max(100%, 780px);
       border-radius: var(--card-radius);
       background: transparent;
-      overflow: hidden;
+      overflow: visible;
       z-index: 10;
       pointer-events: none;
     }
@@ -2345,6 +2347,13 @@
     .widget-card.hero-widget {
       border-color: color-mix(in srgb, var(--accent-color) 32%, var(--border-subtle));
     }
+    .widget-card.calendar-widget-card,
+    .widget-card.music-widget-card {
+      min-height: 360px;
+    }
+    .widget-card.calendar-widget-card {
+      min-height: 400px;
+    }
     .widget-card.minimized {
       height: auto !important;
       min-height: max(36px, calc(31.5px * var(--font-scale) + 2px)) !important;
@@ -2417,7 +2426,7 @@
       transform-origin: top left;
     }
     .widget-body.study-time-widget-body {
-      padding-top: 7px;
+      padding-top: 6px;
       padding-bottom: 0;
     }
 
@@ -2490,10 +2499,10 @@
       flex-direction: column;
       justify-content: space-between;
       align-items: stretch;
-      gap: 4px;
+      gap: 3px;
       text-align: left;
       min-height: 0;
-      padding-bottom: 8px;
+      padding-bottom: 9px;
     }
     .today-hms-hero {
       font-size: clamp(32px, calc(2.45rem * var(--font-scale)), 56px);
@@ -2617,7 +2626,7 @@
       width: 100%;
       height: 1px;
       flex-shrink: 0;
-      margin: 2px 0;
+      margin: 2px 0 6px;
       background: var(--border-subtle);
     }
     .goal-track {
@@ -2909,9 +2918,22 @@
     .cal-quick-memo-row {
       display: flex;
       gap: 4px;
-      margin-top: auto;
+      margin-top: 0;
       padding-top: 3px;
       border-top: 1px solid var(--border-subtle);
+    }
+    .cal-widget-selected-memos {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .cal-widget-selected-memo {
+      padding: 3px 6px;
+      border-left: 2px solid var(--accent-color);
+      border-radius: 4px;
+      font-size: calc(0.68rem * var(--font-scale));
+      line-height: 1.35;
+      overflow-wrap: anywhere;
     }
 
     .music-tabs {
@@ -2922,6 +2944,30 @@
       border: 1px solid var(--border-subtle);
       padding: 2px;
       border-radius: 9px;
+    }
+    .music-input-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .music-input-row .ux-input {
+      flex: 1;
+      min-width: 0;
+      height: 32px;
+      font-size: calc(0.72rem * var(--font-scale));
+    }
+    .music-play-btn {
+      flex: 0 0 36px;
+      width: 36px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+    }
+    .music-play-btn svg {
+      width: 15px;
+      height: 15px;
+      fill: currentColor;
     }
     .m-tab {
       padding: 4px;
@@ -2939,7 +2985,7 @@
     }
     .music-frame-wrap {
       flex: 1;
-      min-height: 80px;
+      min-height: 180px;
       border-radius: 10px;
       overflow: hidden;
       background: rgba(var(--card-rgb), 0.4);

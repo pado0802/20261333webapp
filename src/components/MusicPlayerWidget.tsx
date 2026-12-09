@@ -68,7 +68,7 @@ export function MusicPlayerWidget({
           Spotify
         </button>
       </div>
-      <div style={{ display: "flex", gap: 5 }}>
+      <div className="music-input-row">
         <input
           type="text"
           className="ux-input"
@@ -79,19 +79,21 @@ export function MusicPlayerWidget({
           }}
           placeholder={
             platform === "youtube"
-              ? "YouTube 링크 또는 영상 ID 붙여넣기"
-              : "Spotify 트랙/플레이리스트 링크 붙여넣기"
+              ? "YouTube 링크 붙여넣기"
+              : "Spotify 음악 링크 붙여넣기"
           }
           aria-label="음악 링크"
-          style={{ height: 26, fontSize: "0.7rem" }}
         />
         <button
           type="button"
-          className="t-btn"
+          className="t-btn music-play-btn"
           onClick={applyUrl}
-          style={{ flex: "0 0 46px", height: 26 }}
+          aria-label="재생"
+          title="재생"
         >
-          재생
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5v14l11-7z" />
+          </svg>
         </button>
       </div>
       <div className="music-frame-wrap">
