@@ -1,7 +1,8 @@
 import { useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import type { ActiveSession, TimerMode, Todo } from "../types";
 
-const SUBJECT_COLORS = [
+export const SUBJECT_COLORS = [
   "#6f9c87",
   "#8299c4",
   "#b89d64",
@@ -240,31 +241,38 @@ export function FocusTimerWidget({
 
 type SubjectStatsWidgetProps = {
   subjects: string[];
+  subjectColors: Record<string, string>;
   subjectTotals: Map<string, number>;
   currentSubject: string;
   onSelectSubject: (subject: string) => void;
-  onAddSubject: (subject: string) => void;
-  onRenameSubject: (subject: string, nextName: string) => boolean;
+  onAddSubject: (subject: string, color: string) => void;
+  onRenameSubject: (
+    subject: string,
+    nextName: string,
+    color: string,
+  ) => boolean;
+  onDeleteSubject: (subject: string) => boolean;
 };
 
 export function SubjectStatsWidget({
   subjects,
+  subjectColors,
   subjectTotals,
   currentSubject,
   onSelectSubject,
   onAddSubject,
   onRenameSubject,
+  onDeleteSubject,
 }: SubjectStatsWidgetProps) {
   const [subjectDraft, setSubjectDraft] = useState("");
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [subjectError, setSubjectError] = useState("");
+  const [subjectColorDraft, setSubjectColorDraft] = useState<string>(SUBJECT_COLORS[0]);
+  const [modal, setModal] = useState<"add" | "edit" | "delete" | null>(null);
+  const [formError, setFormError] = useState("");
   const [editingSubject, setEditingSubject] = useState<string | null>(null);
-  const [editDraft, setEditDraft] = useState("");
-  const [editError, setEditError] = useState("");
   const subjectRows = subjects.map((subject, index) => ({
     subject,
     seconds: Math.max(0, subjectTotals.get(subject) ?? 0),
-    color: SUBJECT_COLORS[index % SUBJECT_COLORS.length],
+    color: subjectColors[subject] ?? SUBJECT_COLORS[index % SUBJECT_COLORS.length],
   }));
   const totalSeconds = Array.from(subjectTotals.values()).reduce(
     (total, seconds) => total + Math.max(0, seconds),
@@ -274,85 +282,75 @@ export function SubjectStatsWidget({
   const totalHours = Math.floor(totalMinutes / 60);
   const remainingMinutes = String(totalMinutes % 60).padStart(2, "0");
 
+  function closeModal() {
+    setModal(null);
+    setEditingSubject(null);
+    setFormError("");
+  }
+
+  function openAddModal() {
+    setSubjectDraft("");
+    setSubjectColorDraft(SUBJECT_COLORS[0]);
+    setEditingSubject(null);
+    setFormError("");
+    setModal("add");
+  }
+
+  function startEditingSubject(subject: string, color: string) {
+    setEditingSubject(subject);
+    setSubjectDraft(subject);
+    setSubjectColorDraft(color);
+    setFormError("");
+    setModal("edit");
+  }
+
   function submitSubject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const subject = subjectDraft.trim();
     if (!subject) {
-      setSubjectError("과목 이름을 입력해 주세요.");
+      setFormError("과목 이름을 입력해 주세요.");
       return;
     }
-    if (subjects.includes(subject)) {
-      setSubjectError("이미 등록된 과목입니다.");
+
+    if (modal === "add") {
+      if (subjects.includes(subject)) {
+        setFormError("이미 등록된 과목입니다.");
+        return;
+      }
+      onAddSubject(subject, subjectColorDraft);
+    } else if (modal === "edit" && editingSubject) {
+      if (!onRenameSubject(editingSubject, subject, subjectColorDraft)) {
+        setFormError("이미 등록된 과목입니다.");
+        return;
+      }
+    } else {
       return;
     }
-    onAddSubject(subject);
-    setSubjectDraft("");
-    setShowAddForm(false);
-    setSubjectError("");
+
+    closeModal();
   }
 
-  function startEditingSubject(subject: string) {
-    setEditingSubject(subject);
-    setEditDraft(subject);
-    setEditError("");
-  }
-
-  function submitSubjectRename(
-    event: FormEvent<HTMLFormElement>,
-    subject: string,
-  ) {
-    event.preventDefault();
-    const nextName = editDraft.trim();
-    if (!nextName) {
-      setEditError("과목 이름을 입력해 주세요.");
+  function confirmDeleteSubject() {
+    if (!editingSubject) return;
+    if (!onDeleteSubject(editingSubject)) {
+      setFormError("공부 중인 과목은 타이머를 종료한 뒤 삭제할 수 있어요.");
       return;
     }
-    if (nextName !== subject && !onRenameSubject(subject, nextName)) {
-      setEditError("이미 등록된 과목입니다.");
-      return;
-    }
-    setEditingSubject(null);
-    setEditError("");
+    closeModal();
   }
 
   return (
     <div className="subject-stats-content">
-      <div className="subject-stats-toolbar">
-        <button
-          type="button"
-          className="subject-add-button"
-          aria-expanded={showAddForm}
-          onClick={() => {
-            setShowAddForm((visible) => !visible);
-            setSubjectError("");
-          }}
-        >
-          {showAddForm ? "취소" : "+ 과목 추가"}
-        </button>
-      </div>
-      {showAddForm && (
-        <form className="subject-add-form" onSubmit={submitSubject}>
-          <input
-            className="ux-input"
-            value={subjectDraft}
-            onChange={(event) => {
-              setSubjectDraft(event.target.value);
-              setSubjectError("");
-            }}
-            maxLength={24}
-            placeholder="과목 이름"
-            aria-label="새 과목 이름"
-            autoFocus
-          />
-          <button type="submit" className="subject-form-submit">
-            추가
+      {subjects.length > 0 && (
+        <div className="subject-stats-toolbar">
+          <button
+            type="button"
+            className="subject-add-button"
+            onClick={openAddModal}
+          >
+            + 과목 추가
           </button>
-          {subjectError && (
-            <span className="subject-form-error" role="alert">
-              {subjectError}
-            </span>
-          )}
-        </form>
+        </div>
       )}
       <section className="subject-total-card" aria-label="오늘 공부 시간 요약">
         <div className="subject-total-heading">
@@ -401,7 +399,7 @@ export function SubjectStatsWidget({
           <button
             type="button"
             className="subject-empty-add"
-            onClick={() => setShowAddForm(true)}
+            onClick={openAddModal}
           >
             + 첫 과목 추가하기
           </button>
@@ -415,88 +413,230 @@ export function SubjectStatsWidget({
           {subjectRows.map(({ subject, seconds, color }) => {
             const progress =
               totalSeconds > 0 ? Math.min(100, (seconds / totalSeconds) * 100) : 0;
-            const isEditing = editingSubject === subject;
 
             return (
               <div className="subj-stat-row" key={subject}>
-                {isEditing ? (
-                  <form
-                    className="subject-edit-form"
-                    onSubmit={(event) => submitSubjectRename(event, subject)}
-                  >
-                    <input
-                      className="ux-input"
-                      value={editDraft}
-                      onChange={(event) => {
-                        setEditDraft(event.target.value);
-                        setEditError("");
-                      }}
-                      maxLength={24}
-                      aria-label={`${subject} 과목 이름`}
-                      autoFocus
-                    />
-                    <button type="submit" className="subject-form-submit">
-                      저장
+                <div className="subj-stat-top">
+                  <div className="subj-stat-name-group">
+                    <button
+                      type="button"
+                      className={`subj-stat-name${subject === currentSubject ? " active" : ""}`}
+                      aria-pressed={subject === currentSubject}
+                      onClick={() => onSelectSubject(subject)}
+                    >
+                      <span
+                        className="subj-stat-dot"
+                        style={{ backgroundColor: color }}
+                      />
+                      <span>{subject}</span>
                     </button>
                     <button
                       type="button"
-                      className="subject-form-cancel"
-                      onClick={() => setEditingSubject(null)}
+                      className="subj-stat-edit"
+                      aria-label={`${subject} 과목 이름 수정`}
+                      title="과목 이름 수정"
+                      onClick={() => startEditingSubject(subject, color)}
                     >
-                      취소
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m14 4 6 6M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" />
+                      </svg>
                     </button>
-                    {editError && (
-                      <span className="subject-form-error" role="alert">
-                        {editError}
-                      </span>
-                    )}
-                  </form>
-                ) : (
-                  <>
-                    <div className="subj-stat-top">
-                      <button
-                        type="button"
-                        className={`subj-stat-name${subject === currentSubject ? " active" : ""}`}
-                        aria-pressed={subject === currentSubject}
-                        onClick={() => onSelectSubject(subject)}
-                      >
-                        <span
-                          className="subj-stat-dot"
-                          style={{ backgroundColor: color }}
-                        />
-                        <span>{subject}</span>
-                      </button>
-                      <div className="subj-stat-value">
-                        <span>{formatHoursMinutes(seconds)}</span>
-                        <button
-                          type="button"
-                          className="subj-stat-edit"
-                          aria-label={`${subject} 과목 이름 수정`}
-                          title="과목 이름 수정"
-                          onClick={() => startEditingSubject(subject)}
-                        >
-                          <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="m14 4 6 6M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" />
-                          </svg>
-                        </button>
-                      </div>
-                    </div>
-                    <div className="subj-stat-bar">
-                      <div
-                        className="subj-stat-fill"
-                        style={{
-                          width: `${progress}%`,
-                          backgroundColor: color,
-                        }}
-                      />
-                    </div>
-                  </>
-                )}
+                  </div>
+                  <div className="subj-stat-value">
+                    <span>{formatHoursMinutes(seconds)}</span>
+                  </div>
+                </div>
+                <div className="subj-stat-bar">
+                  <div
+                    className="subj-stat-fill"
+                    style={{
+                      width: `${progress}%`,
+                      backgroundColor: color,
+                    }}
+                  />
+                </div>
               </div>
             );
           })}
         </section>
       )}
+      {modal !== null &&
+        createPortal(
+          <div
+            className="modal-overlay open subject-modal-overlay"
+            onMouseDown={closeModal}
+          >
+            <section
+              className={`modal-card subject-modal-card${modal === "delete" ? " subject-delete-card" : ""}`}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="subject-modal-title"
+              onMouseDown={(event) => event.stopPropagation()}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") closeModal();
+              }}
+            >
+              {modal === "delete" ? (
+                <>
+                  <header className="subject-modal-header">
+                    <h2 id="subject-modal-title">과목을 삭제할까요?</h2>
+                    <button
+                      type="button"
+                      className="subject-modal-close"
+                      aria-label="닫기"
+                      onClick={closeModal}
+                    >
+                      ×
+                    </button>
+                  </header>
+                  <div className="subject-delete-target">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4.5 7h15M9 7V4.5h6V7m-8.5 0 1 13h9l1-13M10 10.5v6M14 10.5v6" />
+                    </svg>
+                    {editingSubject}
+                  </div>
+                  <p className="subject-modal-description">
+                    삭제하면 과목 목록에서 제거돼요.
+                  </p>
+                  {formError && (
+                    <p className="subject-modal-error" role="alert">
+                      {formError}
+                    </p>
+                  )}
+                  <div className="subject-modal-actions">
+                    <button
+                      type="button"
+                      className="subject-modal-secondary"
+                      onClick={() => {
+                        setFormError("");
+                        setModal("edit");
+                      }}
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="button"
+                      className="subject-modal-danger"
+                      onClick={confirmDeleteSubject}
+                    >
+                      삭제
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <form className="subject-modal-form" onSubmit={submitSubject}>
+                  <header className="subject-modal-header">
+                    <div>
+                      <h2 id="subject-modal-title">
+                        {modal === "add" ? "과목 추가" : "과목 수정"}
+                      </h2>
+                      <p className="subject-modal-description">
+                        {modal === "add"
+                          ? "공부 시간을 기록할 과목을 추가해요."
+                          : "과목 이름과 표시 색상을 바꿀 수 있어요."}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="subject-modal-close"
+                      aria-label="닫기"
+                      onClick={closeModal}
+                    >
+                      ×
+                    </button>
+                  </header>
+                  <div className="subject-modal-field">
+                    <label htmlFor="subject-modal-name">과목명</label>
+                    <input
+                      id="subject-modal-name"
+                      className="ux-input"
+                      value={subjectDraft}
+                      onChange={(event) => {
+                        setSubjectDraft(event.target.value);
+                        setFormError("");
+                      }}
+                      maxLength={24}
+                      placeholder="예: 수학"
+                      autoFocus
+                    />
+                  </div>
+                  <fieldset className="subject-modal-field subject-color-field">
+                    <legend>과목 색상</legend>
+                    <div className="subject-color-palette">
+                      {SUBJECT_COLORS.map((color) => (
+                        <button
+                          key={color}
+                          type="button"
+                          className={`subject-color-swatch${subjectColorDraft.toLowerCase() === color.toLowerCase() ? " selected" : ""}`}
+                          style={{ backgroundColor: color }}
+                          aria-label={`${color} 색상`}
+                          aria-pressed={
+                            subjectColorDraft.toLowerCase() === color.toLowerCase()
+                          }
+                          onClick={() => setSubjectColorDraft(color)}
+                        >
+                          {subjectColorDraft.toLowerCase() === color.toLowerCase() && (
+                            <span aria-hidden="true">✓</span>
+                          )}
+                        </button>
+                      ))}
+                      <label
+                        className={`subject-color-swatch subject-custom-swatch${SUBJECT_COLORS.some((color) => color.toLowerCase() === subjectColorDraft.toLowerCase()) ? "" : " selected"}`}
+                        style={{ backgroundColor: subjectColorDraft }}
+                        title="사용자 지정 색상"
+                      >
+                        <span aria-hidden="true">
+                          {SUBJECT_COLORS.some(
+                            (color) => color.toLowerCase() === subjectColorDraft.toLowerCase(),
+                          )
+                            ? "+"
+                            : "✓"}
+                        </span>
+                        <input
+                          type="color"
+                          value={subjectColorDraft}
+                          aria-label="사용자 지정 색상 선택"
+                          onChange={(event) => setSubjectColorDraft(event.target.value)}
+                        />
+                      </label>
+                    </div>
+                  </fieldset>
+                  {formError && (
+                    <p className="subject-modal-error" role="alert">
+                      {formError}
+                    </p>
+                  )}
+                  <div className="subject-modal-actions">
+                    {modal === "edit" && (
+                      <button
+                        type="button"
+                        className="subject-modal-delete-link"
+                        onClick={() => {
+                          setFormError("");
+                          setModal("delete");
+                        }}
+                      >
+                        삭제
+                      </button>
+                    )}
+                    <span className="subject-modal-action-spacer" />
+                    <button
+                      type="button"
+                      className="subject-modal-secondary"
+                      onClick={closeModal}
+                    >
+                      취소
+                    </button>
+                    <button type="submit" className="subject-modal-primary">
+                      {modal === "add" ? "등록" : "저장"}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </section>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

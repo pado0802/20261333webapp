@@ -9,6 +9,7 @@ import {
 import {
   FocusTimerWidget,
   MemoWidget,
+  SUBJECT_COLORS,
   StudyTimeWidget,
   SubjectStatsWidget,
   TodoWidget,
@@ -100,6 +101,7 @@ type BackupData = {
   goalMinutes: number;
   sessions: StudySession[];
   subjects: string[];
+  subjectColors?: Record<string, string>;
   activeSubject: string;
   todosByDate: Record<string, Todo[]>;
   memo: string;
@@ -362,6 +364,15 @@ function isStudySessionArray(value: unknown): value is StudySession[] {
   );
 }
 
+function isSubjectColorRecord(value: unknown): value is Record<string, string> {
+  return (
+    isRecord(value) &&
+    Object.values(value).every(
+      (color) => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color),
+    )
+  );
+}
+
 function isActiveSession(value: unknown): value is ActiveSession {
   return (
     isRecord(value) &&
@@ -450,6 +461,7 @@ function isAppBackup(value: unknown): value is AppBackup {
     isStudySessionArray(data.sessions) &&
     Array.isArray(data.subjects) &&
     data.subjects.every((subject) => typeof subject === "string") &&
+    (!("subjectColors" in data) || isSubjectColorRecord(data.subjectColors)) &&
     typeof data.activeSubject === "string" &&
     isTodoRecord(data.todosByDate) &&
     typeof data.memo === "string" &&
@@ -502,13 +514,17 @@ function isAppBackup(value: unknown): value is AppBackup {
 const INITIAL_WIDGETS: Record<WidgetId, WidgetLayout> = {
   studyTime: { id: "studyTime", title: "오늘 공부 시간", x: 12, y: 10, w: 310, h: 178, baseW: 310, baseH: 178, visible: true, minimized: false, hero: true, zIndex: 11 },
   focusSession: { id: "focusSession", title: "과목 & 집중 타이머", x: 334, y: 10, w: 340, h: 178, baseW: 340, baseH: 178, visible: true, minimized: false, hero: true, zIndex: 12 },
-  subjectStats: { id: "subjectStats", title: "과목별 공부 시간", x: 686, y: 10, w: 270, h: 178, baseW: 270, baseH: 178, visible: true, minimized: false, hero: false, zIndex: 13 },
+  subjectStats: { id: "subjectStats", title: "과목별 공부 시간", x: 706, y: 10, w: 320, h: 354, baseW: 320, baseH: 354, visible: true, minimized: false, hero: false, zIndex: 13 },
   todo: { id: "todo", title: "TO-DO LIST", x: 12, y: 200, w: 310, h: 184, baseW: 310, baseH: 184, visible: true, minimized: false, hero: false, zIndex: 14 },
   calendar: { id: "calendar", title: "캘린더", x: 334, y: 212, w: 360, h: 360, baseW: 360, baseH: 360, visible: true, minimized: false, hero: false, zIndex: 15 },
-  memo: { id: "memo", title: "메모", x: 706, y: 200, w: 270, h: 184, baseW: 270, baseH: 184, visible: true, minimized: false, hero: false, zIndex: 16 },
+  memo: { id: "memo", title: "메모", x: 706, y: 374, w: 270, h: 184, baseW: 270, baseH: 184, visible: true, minimized: false, hero: false, zIndex: 16 },
   music: { id: "music", title: "MUSIC PLAYER", x: 12, y: 396, w: 310, h: 360, baseW: 310, baseH: 360, visible: true, minimized: false, hero: false, zIndex: 17 },
   room: { id: "room", title: "STUDY ROOM", x: 484, y: 396, w: 310, h: 164, baseW: 310, baseH: 164, visible: false, minimized: false, hero: false, zIndex: 18 },
 };
+
+function subjectStatsHeightForCount(count: number) {
+  return Math.min(INITIAL_WIDGETS.subjectStats.h, 205 + count * 42);
+}
 
 const PLANNER_WIDGET_IDS: WidgetId[] = [
   "studyTime",
@@ -587,6 +603,7 @@ function App() {
   const workspaceStageRef = useRef<HTMLElement | null>(null);
   const sidebarStickerLayerRef = useRef<HTMLDivElement>(null);
   const widgetPointerActionRef = useRef<WidgetPointerAction | null>(null);
+  const subjectStatsAutoFitEnabledRef = useRef(true);
   const titleResizeActionRef = useRef<{
     pointerId: number;
     startX: number;
@@ -603,6 +620,7 @@ function App() {
   );
   const [sessions, setSessions] = useState<StudySession[]>([]);
   const [subjects, setSubjects] = useState<string[]>([]);
+  const [subjectColors, setSubjectColors] = useState<Record<string, string>>({});
   const [activeSubject, setActiveSubject] = useState("");
   const [goalMinutes, setGoalMinutes] = useState(240);
   const [todosByDate, setTodosByDate] = useState<Record<string, Todo[]>>({});
@@ -790,6 +808,22 @@ function App() {
 
   const currentSubject =
     activeSession?.subject || activeSubject || subjects[0] || "과목 없음";
+  const subjectStatsAutoFit =
+    subjectStatsAutoFitEnabledRef.current &&
+    subjects.length > 0 &&
+    widgets.subjectStats.visible &&
+    !widgets.subjectStats.minimized;
+  const subjectStatsDisplayHeight = subjectStatsAutoFit
+    ? subjectStatsHeightForCount(subjects.length)
+    : widgets.subjectStats.h;
+  const shouldAutoPositionSubjectMemo =
+    subjectStatsAutoFit &&
+    widgets.subjectStats.x === INITIAL_WIDGETS.subjectStats.x &&
+    widgets.subjectStats.y === INITIAL_WIDGETS.subjectStats.y &&
+    widgets.memo.x === INITIAL_WIDGETS.memo.x &&
+    widgets.memo.y === INITIAL_WIDGETS.memo.y;
+  const subjectMemoTop =
+    widgets.subjectStats.y + subjectStatsDisplayHeight + 10;
   const activeMode = activeSession?.mode ?? mode;
   const isCountdown = activeMode !== "stopwatch";
   const currentElapsed = activeSession
@@ -1016,13 +1050,14 @@ function App() {
     }));
   }
 
-  function addSubject(subject: string) {
+  function addSubject(subject: string, color: string = SUBJECT_COLORS[0]) {
     if (subjects.includes(subject)) return;
     setSubjects((previous) => [...previous, subject]);
+    setSubjectColors((previous) => ({ ...previous, [subject]: color }));
     setActiveSubject(subject);
   }
 
-  function renameSubject(subject: string, nextName: string) {
+  function renameSubject(subject: string, nextName: string, color: string) {
     const trimmedName = nextName.trim();
     const nameAlreadyExists = subjects.some(
       (existing) => existing === trimmedName && existing !== subject,
@@ -1034,6 +1069,12 @@ function App() {
     setSubjects((previous) =>
       previous.map((existing) => (existing === subject ? trimmedName : existing)),
     );
+    setSubjectColors((previous) => {
+      const next = { ...previous };
+      delete next[subject];
+      next[trimmedName] = color;
+      return next;
+    });
     setSessions((previous) =>
       previous.map((session) =>
         session.subject === subject
@@ -1047,6 +1088,25 @@ function App() {
     setActiveSession((previous) =>
       previous?.subject === subject
         ? { ...previous, subject: trimmedName }
+        : previous,
+    );
+    return true;
+  }
+
+  function deleteSubject(subject: string) {
+    if (!subjects.includes(subject) || activeSession?.subject === subject) {
+      return false;
+    }
+
+    setSubjects((previous) => previous.filter((existing) => existing !== subject));
+    setSubjectColors((previous) => {
+      const next = { ...previous };
+      delete next[subject];
+      return next;
+    });
+    setActiveSubject((previous) =>
+      previous === subject
+        ? subjects.find((existing) => existing !== subject) ?? ""
         : previous,
     );
     return true;
@@ -1512,6 +1572,7 @@ function App() {
   }
 
   function applyLayoutPreset(preset: LayoutPreset) {
+    subjectStatsAutoFitEnabledRef.current = false;
     const boardWidth = Math.max(760, boardRef.current?.clientWidth ?? 980);
     const boardHeight = Math.max(480, boardRef.current?.clientHeight ?? 600);
     const gap = 12;
@@ -1772,6 +1833,7 @@ function App() {
   }
 
   function resetWidgetLayout() {
+    subjectStatsAutoFitEnabledRef.current = true;
     setWidgets({ ...INITIAL_WIDGETS });
     setPlannerWidgets({
       studyTime: true,
@@ -1802,15 +1864,23 @@ function App() {
   ) {
     if (event.button !== 0) return;
     const widget = widgets[id];
+    const widgetElement = event.currentTarget.closest<HTMLElement>(".widget-card");
+    const renderedHeight =
+      id === "subjectStats" && subjectStatsAutoFit
+        ? widgetElement?.getBoundingClientRect().height ?? subjectStatsDisplayHeight
+        : widget.h;
     widgetPointerActionRef.current = {
       mode,
       id,
       startX: event.clientX,
       startY: event.clientY,
       x: widget.x,
-      y: widget.y,
+      y:
+        id === "memo" && shouldAutoPositionSubjectMemo
+          ? subjectMemoTop
+          : widget.y,
       w: widget.w,
-      h: widget.h,
+      h: renderedHeight,
       direction,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -1819,6 +1889,13 @@ function App() {
   function moveWidgetPointer(event: ReactPointerEvent<HTMLDivElement>) {
     const action = widgetPointerActionRef.current;
     if (!action) return;
+    if (
+      action.mode === "resize" &&
+      action.id === "subjectStats" &&
+      action.direction !== "r"
+    ) {
+      subjectStatsAutoFitEnabledRef.current = false;
+    }
     const deltaX = event.clientX - action.startX;
     const deltaY = event.clientY - action.startY;
     setWidgets((previous) => {
@@ -1904,6 +1981,7 @@ function App() {
       goalMinutes,
       sessions,
       subjects,
+      subjectColors,
       activeSubject,
       todosByDate,
       memo,
@@ -1955,6 +2033,7 @@ function App() {
     setGoalMinutes(data.goalMinutes);
     setSessions(data.sessions);
     setSubjects(data.subjects);
+    setSubjectColors(data.subjectColors ?? {});
     setActiveSubject(data.activeSubject);
     setTodosByDate(data.todosByDate);
     setMemo(data.memo);
@@ -1989,6 +2068,7 @@ function App() {
     setFontFamily(data.fontFamily);
     setPlannerWidgets(data.plannerWidgets);
     setWidgets(data.widgets);
+    subjectStatsAutoFitEnabledRef.current = false;
     setSidebarCollapsed(data.sidebarCollapsed);
     alarms.replace(data.alarms, data.alarmSound);
     setMainView("planner");
@@ -2273,9 +2353,9 @@ function App() {
                     onPointerDownCapture={() => bringWidgetToFront(widget.id)}
                     style={{
                       left: `${widget.x}px`,
-                      top: `${widget.y}px`,
+                      top: `${widget.id === "memo" && shouldAutoPositionSubjectMemo ? subjectMemoTop : widget.y}px`,
                       width: `${widget.w}px`,
-                      height: `${widget.h}px`,
+                      height: `${widget.id === "subjectStats" && subjectStatsAutoFit ? subjectStatsDisplayHeight : widget.h}px`,
                       zIndex: widget.zIndex,
                     }}
                   >
@@ -2327,11 +2407,13 @@ function App() {
                       {widget.id === "subjectStats" && (
                         <SubjectStatsWidget
                           subjects={subjects}
+                          subjectColors={subjectColors}
                           subjectTotals={subjectTotals}
                           currentSubject={currentSubject}
                           onSelectSubject={selectSubject}
                           onAddSubject={addSubject}
                           onRenameSubject={renameSubject}
+                          onDeleteSubject={deleteSubject}
                         />
                       )}
                       {widget.id === "todo" && (
