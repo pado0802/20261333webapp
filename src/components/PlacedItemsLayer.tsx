@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import type { PlacedItem } from "../types";
 
-type PointerMode = "move" | "scale" | "width" | "height" | "rotate";
+type PointerMode = "move" | "transform";
 
 type PointerAction = {
   id: string;
@@ -19,7 +19,18 @@ type PointerAction = {
   centerX: number;
   centerY: number;
   angle: number;
+  startDistance: number;
   dragging: boolean;
+};
+
+type PlacementPreview = {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rotate: number;
+  opacity: number;
 };
 
 type DragPreview = {
@@ -31,25 +42,74 @@ type DragPreview = {
   w: number;
   h: number;
   rotate: number;
+  opacity: number;
 };
+
+function constrainItemPosition(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  rotate: number,
+  workspaceSize?: { width: number; height: number },
+) {
+  if (!workspaceSize) return { x, y };
+
+  const radians = (rotate * Math.PI) / 180;
+  const rotatedWidth =
+    Math.abs(width * Math.cos(radians)) +
+    Math.abs(height * Math.sin(radians));
+  const rotatedHeight =
+    Math.abs(width * Math.sin(radians)) +
+    Math.abs(height * Math.cos(radians));
+  const minX = (rotatedWidth - width) / 2;
+  const minY = (rotatedHeight - height) / 2;
+  const maxX = workspaceSize.width - (rotatedWidth + width) / 2;
+  const maxY = workspaceSize.height - (rotatedHeight + height) / 2;
+
+  return {
+    x:
+      maxX < minX
+        ? (workspaceSize.width - width) / 2
+        : Math.max(minX, Math.min(maxX, x)),
+    y:
+      maxY < minY
+        ? (workspaceSize.height - height) / 2
+        : Math.max(minY, Math.min(maxY, y)),
+  };
+}
 
 type PlacedItemsLayerProps = {
   items: PlacedItem[];
   active: boolean;
+  placement?: PlacedItem | null;
+  workspaceOrigin?: { x: number; y: number };
+  workspaceSize?: { width: number; height: number };
+  longPressMoves?: boolean;
   onSelect: (id: string) => void;
   onDeselect: () => void;
   onUpdate: (id: string, patch: Partial<PlacedItem>) => void;
   onDrop: (id: string, globalX: number, globalY: number, width: number, height: number) => void;
+  onPlace?: (item: PlacedItem, x: number, y: number) => void;
+  onPlacementUpdate?: (patch: Partial<PlacedItem>) => void;
+  onCancelPlacement?: () => void;
   onDelete: (id: string) => void;
 };
 
 export function PlacedItemsLayer({
   items,
   active,
+  placement = null,
+  workspaceOrigin = { x: 0, y: 0 },
+  workspaceSize,
+  longPressMoves = false,
   onSelect,
   onDeselect,
   onUpdate,
   onDrop,
+  onPlace,
+  onPlacementUpdate,
+  onCancelPlacement,
   onDelete,
 }: PlacedItemsLayerProps) {
   const layerRef = useRef<HTMLDivElement>(null);
@@ -58,8 +118,77 @@ export function PlacedItemsLayer({
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
+  const [placementPreview, setPlacementPreview] = useState<PlacementPreview | null>(null);
+  const isPlacing = active && placement !== null && onPlace !== undefined;
   const selectedId = items.find((item) => !item.locked)?.id ?? null;
   const deleteTarget = items.find((item) => item.id === deleteId);
+  const activePreview =
+    isPlacing && placement && placementPreview?.id === placement.id
+      ? { ...placement, ...placementPreview }
+      : null;
+
+  useEffect(() => {
+    if (!isPlacing || !placement) {
+      setPlacementPreview(null);
+      return;
+    }
+
+    const bounds = layerRef.current?.getBoundingClientRect();
+    setPlacementPreview((previous) => {
+      if (previous?.id === placement.id) {
+        return {
+          ...previous,
+          x: Math.round(previous.x + (previous.w - placement.w) / 2),
+          y: Math.round(previous.y + (previous.h - placement.h) / 2),
+          w: placement.w,
+          h: placement.h,
+          rotate: placement.rotate,
+          opacity: placement.opacity ?? 1,
+        };
+      }
+      return {
+        id: placement.id,
+        ...constrainItemPosition(
+          ((bounds?.width ?? placement.w) - placement.w) / 2 -
+            workspaceOrigin.x,
+          ((bounds?.height ?? placement.h) - placement.h) / 2 -
+            workspaceOrigin.y,
+          placement.w,
+          placement.h,
+          placement.rotate,
+          workspaceSize,
+        ),
+        w: placement.w,
+        h: placement.h,
+        rotate: placement.rotate,
+        opacity: placement.opacity ?? 1,
+      };
+    });
+  }, [
+    isPlacing,
+    placement?.id,
+    placement?.w,
+    placement?.h,
+    placement?.rotate,
+    placement?.opacity,
+    workspaceOrigin.x,
+    workspaceOrigin.y,
+    workspaceSize?.width,
+    workspaceSize?.height,
+  ]);
+
+  useEffect(() => {
+    if (!isPlacing) return;
+
+    function handlePlacementKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape" || !onCancelPlacement) return;
+      event.preventDefault();
+      onCancelPlacement();
+    }
+
+    window.addEventListener("keydown", handlePlacementKeyDown);
+    return () => window.removeEventListener("keydown", handlePlacementKeyDown);
+  }, [isPlacing, onCancelPlacement]);
 
   useEffect(() => {
     if (!active || !selectedId) return;
@@ -85,11 +214,12 @@ export function PlacedItemsLayer({
     event: PointerEvent<HTMLElement>,
     item: PlacedItem,
     mode: PointerMode,
+    selectItem = true,
   ) {
     if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
-    onSelect(item.id);
+    if (selectItem) onSelect(item.id);
 
     const element = event.currentTarget.closest(".placed-item");
     const rect = element?.getBoundingClientRect();
@@ -101,8 +231,8 @@ export function PlacedItemsLayer({
       mode,
       startX: event.clientX,
       startY: event.clientY,
-      startGlobalX: (layerBounds?.left ?? 0) + item.x,
-      startGlobalY: (layerBounds?.top ?? 0) + item.y,
+      startGlobalX: (layerBounds?.left ?? 0) + workspaceOrigin.x + item.x,
+      startGlobalY: (layerBounds?.top ?? 0) + workspaceOrigin.y + item.y,
       x: item.x,
       y: item.y,
       width: item.w,
@@ -111,6 +241,7 @@ export function PlacedItemsLayer({
       centerX,
       centerY,
       angle: Math.atan2(event.clientY - centerY, event.clientX - centerX),
+      startDistance: Math.max(1, Math.hypot(event.clientX - centerX, event.clientY - centerY)),
       dragging: false,
     };
     if (element instanceof HTMLElement) {
@@ -118,10 +249,89 @@ export function PlacedItemsLayer({
     }
     if (mode === "move" && event.pointerType === "touch") {
       longPressTimerRef.current = window.setTimeout(() => {
-        actionRef.current = null;
-        askDelete(item);
+        const action = actionRef.current;
+        if (!action || action.id !== item.id) return;
+        if (longPressMoves) {
+          action.dragging = true;
+          setDraggingId(item.id);
+          setDragPreview({
+            id: item.id,
+            src: item.src,
+            isSticker: item.isSticker,
+            x: action.startGlobalX,
+            y: action.startGlobalY,
+            w: action.width,
+            h: action.height,
+            rotate: action.rotate,
+            opacity: item.opacity ?? 1,
+          });
+        } else {
+          actionRef.current = null;
+          askDelete(item);
+        }
       }, 500);
     }
+  }
+
+  function updatePlacementPoint(event: PointerEvent<HTMLDivElement>) {
+    if (!isPlacing || !placement || actionRef.current?.mode === "transform") return;
+    const bounds = layerRef.current?.getBoundingClientRect();
+    if (!bounds) return;
+    const preview = placementPreview;
+    const width = preview?.w ?? placement.w;
+    const height = preview?.h ?? placement.h;
+    const centerX = event.clientX - bounds.left - workspaceOrigin.x;
+    const centerY = event.clientY - bounds.top - workspaceOrigin.y;
+    const x = centerX - width / 2;
+    const y = centerY - height / 2;
+    const position = constrainItemPosition(
+      x,
+      y,
+      width,
+      height,
+      preview?.rotate ?? placement.rotate,
+      workspaceSize,
+    );
+    setPlacementPreview({
+      id: placement.id,
+      x: Math.round(position.x),
+      y: Math.round(position.y),
+      w: width,
+      h: height,
+      rotate: preview?.rotate ?? placement.rotate,
+      opacity: placement.opacity ?? 1,
+    });
+  }
+
+  function placeAtPointer(event: PointerEvent<HTMLDivElement>) {
+    if (!isPlacing || !placement || !onPlace || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const bounds = layerRef.current?.getBoundingClientRect();
+    if (!bounds) return;
+    const preview = placementPreview;
+    const width = preview?.w ?? placement.w;
+    const height = preview?.h ?? placement.h;
+    const position = constrainItemPosition(
+      event.clientX - bounds.left - workspaceOrigin.x - width / 2,
+      event.clientY - bounds.top - workspaceOrigin.y - height / 2,
+      width,
+      height,
+      preview?.rotate ?? placement.rotate,
+      workspaceSize,
+    );
+    const x = Math.round(position.x);
+    const y = Math.round(position.y);
+    onPlace({
+      ...placement,
+      x,
+      y,
+      w: width,
+      h: height,
+      rotate: preview?.rotate ?? placement.rotate,
+      opacity: placement.opacity ?? 1,
+    }, Math.round(x), Math.round(y));
+    setPlacementPreview(null);
   }
 
   function movePointer(event: PointerEvent<HTMLDivElement>) {
@@ -151,31 +361,48 @@ export function PlacedItemsLayer({
         w: action.width,
         h: action.height,
         rotate: action.rotate,
+        opacity: item.opacity ?? 1,
       });
       return;
     }
 
-    if (action.mode === "scale") {
-      const scale = Math.max(
-        0.25,
-        (action.width + dx - dy) / Math.max(1, action.width),
+    const distance = Math.hypot(
+      event.clientX - action.centerX,
+      event.clientY - action.centerY,
+    );
+    const scale = Math.max(0.25, distance / action.startDistance);
+    const width = Math.max(28, Math.round(action.width * scale));
+    const height = Math.max(28, Math.round(action.height * scale));
+    const angle = Math.atan2(
+      event.clientY - action.centerY,
+      event.clientX - action.centerX,
+    );
+    const rawAngleDelta = angle - action.angle;
+    const angleDelta = Math.atan2(Math.sin(rawAngleDelta), Math.cos(rawAngleDelta));
+    const rotate = ((action.rotate + (angleDelta * 180) / Math.PI) % 360 + 360) % 360;
+    const x = Math.round(action.x + (action.width - width) / 2);
+    const y = Math.round(action.y + (action.height - height) / 2);
+
+    if (isPlacing && placement?.id === action.id) {
+      const position = constrainItemPosition(
+        x,
+        y,
+        width,
+        height,
+        rotate,
+        workspaceSize,
       );
-      const width = Math.max(28, Math.round(action.width * scale));
-      const height = Math.max(28, Math.round(action.height * scale));
-      onUpdate(action.id, {
-        x: Math.round(action.x + (action.width - width) / 2),
-        y: Math.round(action.y + (action.height - height) / 2),
+      setPlacementPreview({
+        id: action.id,
+        x: Math.round(position.x),
+        y: Math.round(position.y),
         w: width,
         h: height,
+        rotate,
+        opacity: placement.opacity ?? 1,
       });
-    } else if (action.mode === "width") {
-      onUpdate(action.id, { w: Math.max(28, Math.round(action.width + dx)) });
-    } else if (action.mode === "height") {
-      onUpdate(action.id, { h: Math.max(28, Math.round(action.height + dy)) });
     } else {
-      const angle = Math.atan2(event.clientY - action.centerY, event.clientX - action.centerX);
-      const degrees = action.rotate + ((angle - action.angle) * 180) / Math.PI;
-      onUpdate(action.id, { rotate: ((degrees % 360) + 360) % 360 });
+      onUpdate(action.id, { x, y, w: width, h: height, rotate });
     }
   }
 
@@ -209,11 +436,79 @@ export function PlacedItemsLayer({
     <>
       <div
         ref={layerRef}
-        className="placed-items-layer"
-        onPointerDown={(event) => {
+        className={`placed-items-layer${isPlacing ? " placing-item" : ""}`}
+        aria-label={isPlacing ? "배치할 위치를 선택하세요" : undefined}
+        style={{
+          width: workspaceSize?.width,
+          height: workspaceSize?.height,
+        }}
+        onPointerMove={updatePlacementPoint}
+        onPointerDown={isPlacing ? placeAtPointer : (event) => {
           if (event.target === event.currentTarget) onDeselect();
         }}
       >
+        {activePreview && (
+          <div
+              className={`placed-item placed-item-preview placement-ghost${activePreview.isSticker ? " outlined" : ""}`}
+              style={{
+                left: 0,
+                top: 0,
+                width: activePreview.w,
+                height: activePreview.h,
+                zIndex: 999,
+                transform: `translate3d(${Math.round(activePreview.x + workspaceOrigin.x)}px, ${Math.round(activePreview.y + workspaceOrigin.y)}px, 0) rotate(${activePreview.rotate}deg)`,
+              }}
+            >
+              <img
+                src={activePreview.src}
+                alt=""
+                draggable={false}
+                style={{
+                  opacity: activePreview.opacity ?? 1,
+                  ...(activePreview.cutoutMask
+                    ? {
+                        WebkitMaskImage: `url("${activePreview.cutoutMask}")`,
+                        maskImage: `url("${activePreview.cutoutMask}")`,
+                        WebkitMaskSize: "100% 100%",
+                        maskSize: "100% 100%",
+                      }
+                    : {}),
+                }}
+              />
+              <label
+                className="placed-item-controls"
+                onPointerDown={(event) => event.stopPropagation()}
+              >
+                <span>
+                  투명도 {Math.round((activePreview.opacity ?? 1) * 100)}%
+                </span>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={activePreview.opacity ?? 1}
+                  aria-label="배치할 이미지 투명도"
+                  onChange={(event) =>
+                    onPlacementUpdate?.({
+                      opacity: Number(event.target.value),
+                    })
+                  }
+                />
+              </label>
+              <button
+                type="button"
+                className="p-handle-tr"
+                aria-label={`${activePreview.isSticker ? "스티커" : "사진"} 크기와 회전 조절`}
+                title="드래그하여 크기와 회전 조절"
+                onPointerDown={(event) =>
+                  startPointer(event, activePreview, "transform", false)
+                }
+              >
+                ⤢
+              </button>
+          </div>
+        )}
         {items.map((item) => (
           <div
             key={item.id}
@@ -223,7 +518,7 @@ export function PlacedItemsLayer({
               width: item.w,
               height: item.h,
               zIndex: item.zIndex,
-              transform: `translate3d(${Math.round(item.x)}px, ${Math.round(item.y)}px, 0) rotate(${item.rotate}deg)`,
+              transform: `translate3d(${Math.round(item.x + workspaceOrigin.x)}px, ${Math.round(item.y + workspaceOrigin.y)}px, 0) rotate(${item.rotate}deg)`,
             }}
             onPointerMove={movePointer}
             onPointerUp={endPointer}
@@ -247,27 +542,51 @@ export function PlacedItemsLayer({
               src={item.src}
               alt={item.isSticker ? "부착된 스티커" : "부착된 사진"}
               draggable={false}
+              style={{ opacity: item.opacity ?? 1 }}
+              onPointerDown={(event) => {
+                if (item.locked) startPointer(event, item, "move");
+              }}
             />
-            <div
+            <label
+              className="placed-item-controls"
+              onPointerDown={(event) => event.stopPropagation()}
+            >
+              <span>
+                투명도 {Math.round((item.opacity ?? 1) * 100)}%
+              </span>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={item.opacity ?? 1}
+                aria-label="부착한 이미지 투명도"
+                onChange={(event) =>
+                  onUpdate(item.id, {
+                    opacity: Number(event.target.value),
+                  })
+                }
+              />
+            </label>
+            <button
+              type="button"
               className="p-handle-tr"
-              onPointerDown={(event) => startPointer(event, item, "scale")}
+              aria-label={`${item.isSticker ? "스티커" : "사진"} 크기와 회전 조절`}
+              title="드래그하여 크기와 회전 조절"
+              onPointerDown={(event) => startPointer(event, item, "transform")}
             >
-              ↗
-            </div>
-            <div
-              className="p-handle-r"
-              onPointerDown={(event) => startPointer(event, item, "width")}
-            />
-            <div
-              className="p-handle-b"
-              onPointerDown={(event) => startPointer(event, item, "height")}
-            />
-            <div
-              className="p-handle-rot"
-              onPointerDown={(event) => startPointer(event, item, "rotate")}
+              ⤢
+            </button>
+            <button
+              type="button"
+              className="p-handle-del"
+              aria-label={`${item.isSticker ? "스티커" : "사진"} 삭제`}
+              title="삭제"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={() => askDelete(item)}
             >
-              ↻
-            </div>
+              ×
+            </button>
           </div>
         ))}
       </div>
@@ -288,7 +607,12 @@ export function PlacedItemsLayer({
             transform: `translate3d(${Math.round(dragPreview.x)}px, ${Math.round(dragPreview.y)}px, 0) rotate(${dragPreview.rotate}deg)`,
           }}
         >
-          <img src={dragPreview.src} alt="" draggable={false} />
+          <img
+            src={dragPreview.src}
+            alt=""
+            draggable={false}
+            style={{ opacity: dragPreview.opacity }}
+          />
         </div>,
         document.body,
       )}

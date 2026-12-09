@@ -147,6 +147,49 @@ type AppBackup = {
   data: BackupData;
 };
 
+const PLACED_ITEM_MIN_Z_INDEX = 25;
+
+function nextPlannerZIndex(
+  items: PlacedItem[],
+  widgets: Record<WidgetId, WidgetLayout>,
+) {
+  const topItemZIndex = items.reduce(
+    (highest, item) => Math.max(highest, item.zIndex),
+    PLACED_ITEM_MIN_Z_INDEX - 1,
+  );
+  const topWidgetZIndex = Object.values(widgets).reduce(
+    (highest, widget) => Math.max(highest, widget.zIndex),
+    0,
+  );
+  return Math.max(topItemZIndex, topWidgetZIndex) + 1;
+}
+
+function normalizePlacedItems(items: PlacedItem[] | undefined): PlacedItem[] {
+  return (items ?? [])
+    .map((item, index) => ({ item, index }))
+    .sort(
+      (a, b) =>
+        a.item.zIndex - b.item.zIndex || a.index - b.index,
+    )
+    .map(({ item }, index) => ({
+      ...item,
+      opacity:
+        typeof item.opacity === "number"
+          ? Math.min(1, Math.max(0, item.opacity))
+          : 1,
+      zIndex: PLACED_ITEM_MIN_Z_INDEX + index,
+      locked: true,
+    }));
+}
+
+function createPlacedItemId() {
+  const randomId =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return `pl-${randomId}`;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -246,6 +289,11 @@ function isPlacedItemArray(value: unknown): value is PlacedItem[] {
         typeof item.w === "number" &&
         typeof item.h === "number" &&
         typeof item.rotate === "number" &&
+        (item.opacity === undefined ||
+          (typeof item.opacity === "number" &&
+            Number.isFinite(item.opacity) &&
+            item.opacity >= 0 &&
+            item.opacity <= 1)) &&
         typeof item.zIndex === "number" &&
         typeof item.locked === "boolean" &&
         (item.cutoutMask === undefined ||
@@ -456,8 +504,8 @@ const INITIAL_WIDGETS: Record<WidgetId, WidgetLayout> = {
   focusSession: { id: "focusSession", title: "과목 & 집중 타이머", x: 334, y: 10, w: 340, h: 178, baseW: 340, baseH: 178, visible: true, minimized: false, hero: true, zIndex: 12 },
   subjectStats: { id: "subjectStats", title: "과목별 공부 시간", x: 686, y: 10, w: 270, h: 178, baseW: 270, baseH: 178, visible: true, minimized: false, hero: false, zIndex: 13 },
   todo: { id: "todo", title: "TO-DO LIST", x: 12, y: 200, w: 310, h: 184, baseW: 310, baseH: 184, visible: true, minimized: false, hero: false, zIndex: 14 },
-  calendar: { id: "calendar", title: "캘린더", x: 334, y: 212, w: 360, h: 400, baseW: 360, baseH: 400, visible: true, minimized: false, hero: false, zIndex: 15 },
-  memo: { id: "memo", title: "메모", x: 686, y: 200, w: 270, h: 184, baseW: 270, baseH: 184, visible: true, minimized: false, hero: false, zIndex: 16 },
+  calendar: { id: "calendar", title: "캘린더", x: 334, y: 212, w: 360, h: 360, baseW: 360, baseH: 360, visible: true, minimized: false, hero: false, zIndex: 15 },
+  memo: { id: "memo", title: "메모", x: 706, y: 200, w: 270, h: 184, baseW: 270, baseH: 184, visible: true, minimized: false, hero: false, zIndex: 16 },
   music: { id: "music", title: "MUSIC PLAYER", x: 12, y: 396, w: 310, h: 360, baseW: 310, baseH: 360, visible: true, minimized: false, hero: false, zIndex: 17 },
   room: { id: "room", title: "STUDY ROOM", x: 484, y: 396, w: 310, h: 164, baseW: 310, baseH: 164, visible: false, minimized: false, hero: false, zIndex: 18 },
 };
@@ -536,6 +584,7 @@ function elapsedSecondsToday(start: number, end: number) {
 
 function App() {
   const boardRef = useRef<HTMLDivElement>(null);
+  const workspaceStageRef = useRef<HTMLElement | null>(null);
   const sidebarStickerLayerRef = useRef<HTMLDivElement>(null);
   const widgetPointerActionRef = useRef<WidgetPointerAction | null>(null);
   const titleResizeActionRef = useRef<{
@@ -579,6 +628,11 @@ function App() {
   >({});
   const [userStickers, setUserStickers] = useState<Sticker[]>([]);
   const [placedItems, setPlacedItems] = useState<PlacedItem[]>([]);
+  const [pendingPlacedItem, setPendingPlacedItem] = useState<PlacedItem | null>(null);
+  const [workspaceViewportSize, setWorkspaceViewportSize] = useState({
+    width: 0,
+    height: 0,
+  });
   const [savedDecorations, setSavedDecorations] = useState<
     SavedDecorationPreset[]
   >([]);
@@ -645,6 +699,69 @@ function App() {
   }, [paneNotice, displayedPaneNotice]);
 
   useEffect(() => {
+    const stage = workspaceStageRef.current;
+    if (!stage) return;
+
+    const measureViewport = () => {
+      const width = Math.ceil(stage.clientWidth);
+      const board = boardRef.current;
+      const boardTop = board?.getBoundingClientRect().top ?? 0;
+      const widgetBottom = board
+        ? Array.from(board.querySelectorAll<HTMLElement>(".widget-card")).reduce(
+            (bottom, widget) =>
+              Math.max(
+                bottom,
+                widget.getBoundingClientRect().bottom - boardTop,
+              ),
+            0,
+          )
+        : 0;
+      const height = Math.ceil(
+        window.matchMedia("(max-width: 768px)").matches
+          ? Math.max(stage.clientHeight, widgetBottom)
+          : stage.clientHeight,
+      );
+      setWorkspaceViewportSize((previous) =>
+        previous.width === width && previous.height === height
+          ? previous
+          : { width, height },
+      );
+    };
+
+    measureViewport();
+    const observer = new ResizeObserver(measureViewport);
+    observer.observe(stage);
+    if (boardRef.current) observer.observe(boardRef.current);
+    window.addEventListener("resize", measureViewport);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measureViewport);
+    };
+  }, []);
+
+  const hasSelectedPlacedItem = placedItems.some((item) => !item.locked);
+  useEffect(() => {
+    if (!hasSelectedPlacedItem) return;
+
+    function dismissSelection(event: PointerEvent) {
+      const target = event.target;
+      if (
+        !(target instanceof Element) ||
+        target.closest(".placed-item, .placed-item-controls")
+      ) {
+        return;
+      }
+      setPlacedItems((previous) =>
+        previous.map((item) => ({ ...item, locked: true })),
+      );
+    }
+
+    document.addEventListener("pointerdown", dismissSelection, true);
+    return () =>
+      document.removeEventListener("pointerdown", dismissSelection, true);
+  }, [hasSelectedPlacedItem]);
+
+  useEffect(() => {
     try {
       localStorage.removeItem("delog_studio_v8_state");
       localStorage.removeItem("delog_studio_v7_state");
@@ -708,19 +825,24 @@ function App() {
   const subjectTotals = useMemo(() => {
     const totals = new Map<string, number>();
     sessions.forEach((session) => {
+      if (session.date !== today) return;
       totals.set(
         session.subject,
         (totals.get(session.subject) ?? 0) + session.seconds,
       );
     });
-    if (activeSession?.phase !== "break" && activeSession?.subject) {
+    if (
+      activeSession?.phase !== "break" &&
+      activeSession?.subject &&
+      activeTodaySeconds > 0
+    ) {
       totals.set(
         activeSession.subject,
-        (totals.get(activeSession.subject) ?? 0) + currentElapsed,
+        (totals.get(activeSession.subject) ?? 0) + activeTodaySeconds,
       );
     }
     return totals;
-  }, [activeSession, currentElapsed, sessions]);
+  }, [activeSession, activeTodaySeconds, sessions, today]);
 
   const studySecondsByDate = useMemo(() => {
     const totals: Record<string, number> = {};
@@ -732,6 +854,15 @@ function App() {
     }
     return totals;
   }, [activeSession, activeTodaySeconds, sessions, today]);
+
+  const workspaceBaseWidth = workspaceViewportSize.width;
+  const workspaceBaseHeight = workspaceViewportSize.height;
+  const workspaceMetrics = {
+    originX: 0,
+    originY: 0,
+    width: workspaceBaseWidth,
+    height: workspaceBaseHeight,
+  };
 
   function finishSession(automatic = false) {
     if (!activeSession) return;
@@ -889,6 +1020,36 @@ function App() {
     if (subjects.includes(subject)) return;
     setSubjects((previous) => [...previous, subject]);
     setActiveSubject(subject);
+  }
+
+  function renameSubject(subject: string, nextName: string) {
+    const trimmedName = nextName.trim();
+    const nameAlreadyExists = subjects.some(
+      (existing) => existing === trimmedName && existing !== subject,
+    );
+    if (!trimmedName || nameAlreadyExists) {
+      return false;
+    }
+
+    setSubjects((previous) =>
+      previous.map((existing) => (existing === subject ? trimmedName : existing)),
+    );
+    setSessions((previous) =>
+      previous.map((session) =>
+        session.subject === subject
+          ? { ...session, subject: trimmedName }
+          : session,
+      ),
+    );
+    setActiveSubject((previous) =>
+      previous === subject ? trimmedName : previous,
+    );
+    setActiveSession((previous) =>
+      previous?.subject === subject
+        ? { ...previous, subject: trimmedName }
+        : previous,
+    );
+    return true;
   }
 
   function selectDate(date: string) {
@@ -1072,37 +1233,29 @@ function App() {
       "width" | "height" | "naturalWidth" | "naturalHeight" | "cutoutMask"
     >>,
   ) {
-    const board = boardRef.current;
     const width = details?.width ?? maxDimension;
     const height = details?.height ?? maxDimension;
-    const x = Math.max(
-      20,
-      Math.round((board?.clientWidth ?? 800) * 0.42 + ((placedItems.length % 5) - 2) * 22),
-    );
-    const y = Math.max(
-      20,
-      Math.round((board?.clientHeight ?? 500) * 0.34 + ((placedItems.length % 4) - 1.5) * 22),
-    );
     const item: PlacedItem = {
-      id: `pl-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      id: createPlacedItemId(),
       src,
       isSticker,
       host: "board",
-      x,
-      y,
+      x: 0,
+      y: 0,
       w: width,
       h: height,
       rotate: 0,
-      zIndex: Math.max(25, ...placedItems.map((placed) => placed.zIndex)) + 1,
-      locked: false,
+      opacity: 1,
+      zIndex: nextPlannerZIndex(placedItems, widgets),
+      locked: true,
       naturalW: details?.naturalWidth,
       naturalH: details?.naturalHeight,
       cutoutMask: details?.cutoutMask ?? null,
     };
-    setPlacedItems((previous) => [
-      ...previous.map((placed) => ({ ...placed, locked: true })),
-      item,
-    ]);
+    setPlacedItems((previous) =>
+      previous.map((placed) => ({ ...placed, locked: true })),
+    );
+    setPendingPlacedItem(item);
     setPaneNotice(null);
 
     const image = new Image();
@@ -1112,6 +1265,11 @@ function App() {
       const aspect = naturalW / Math.max(1, naturalH);
       const nextW = details?.width ?? (aspect >= 1 ? maxDimension : Math.max(48, Math.round(maxDimension * aspect)));
       const nextH = details?.height ?? (aspect >= 1 ? Math.max(48, Math.round(maxDimension / aspect)) : maxDimension);
+      setPendingPlacedItem((pending) =>
+        pending?.id === item.id
+          ? { ...pending, w: nextW, h: nextH, naturalW, naturalH }
+          : pending,
+      );
       setPlacedItems((previous) =>
         previous.map((placed) =>
           placed.id === item.id
@@ -1131,10 +1289,31 @@ function App() {
     image.src = src;
   }
 
+  function placePendingItem(item: PlacedItem, x: number, y: number) {
+    setPlacedItems((previous) => [
+      ...previous.map((placed) => ({ ...placed, locked: true })),
+      {
+        ...item,
+        host: "board",
+        x,
+        y,
+        opacity: item.opacity ?? 1,
+        zIndex: nextPlannerZIndex(previous, widgets),
+        locked: true,
+      },
+    ]);
+    setPendingPlacedItem(null);
+  }
+
   function selectPlacedItem(id: string) {
-    setPlacedItems((previous) =>
-      previous.map((item) => ({ ...item, locked: item.id !== id })),
-    );
+    setPlacedItems((previous) => {
+      const topZIndex = nextPlannerZIndex(previous, widgets);
+      return previous.map((item) => ({
+        ...item,
+        locked: item.id !== id,
+        zIndex: item.id === id ? topZIndex : item.zIndex,
+      }));
+    });
   }
 
   function deselectPlacedItems() {
@@ -1174,25 +1353,47 @@ function App() {
       centerY <= sidebarBounds.bottom;
     const host = dropOnSidebar ? "sidebar" : "board";
     const bounds = dropOnSidebar ? sidebarBounds : boardBounds;
-    const minVisible = Math.min(28, Math.round(Math.min(width, height) * 0.35));
 
     setPlacedItems((previous) =>
-      previous.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              host,
-              x: Math.max(
-                -(width - minVisible),
-                Math.min(bounds.width - minVisible, Math.round(globalX - bounds.left)),
-              ),
-              y: Math.max(
-                -(height - minVisible),
-                Math.min(bounds.height - minVisible, Math.round(globalY - bounds.top)),
-              ),
-            }
-          : item,
-      ),
+      previous.map((item) => {
+        if (item.id !== id) return item;
+
+        const x = globalX - bounds.left;
+        const y = globalY - bounds.top;
+        if (host === "sidebar") {
+          return {
+            ...item,
+            host,
+            x: Math.round(x),
+            y: Math.round(y),
+          };
+        }
+
+        const radians = (item.rotate * Math.PI) / 180;
+        const rotatedWidth =
+          Math.abs(item.w * Math.cos(radians)) +
+          Math.abs(item.h * Math.sin(radians));
+        const rotatedHeight =
+          Math.abs(item.w * Math.sin(radians)) +
+          Math.abs(item.h * Math.cos(radians));
+        const minX = (rotatedWidth - item.w) / 2;
+        const minY = (rotatedHeight - item.h) / 2;
+        const maxX = boardBounds.width - (rotatedWidth + item.w) / 2;
+        const maxY = boardBounds.height - (rotatedHeight + item.h) / 2;
+
+        return {
+          ...item,
+          host,
+          x:
+            maxX < minX
+              ? Math.round((boardBounds.width - item.w) / 2)
+              : Math.round(Math.max(minX, Math.min(maxX, x))),
+          y:
+            maxY < minY
+              ? Math.round((boardBounds.height - item.h) / 2)
+              : Math.round(Math.max(minY, Math.min(maxY, y))),
+        };
+      }),
     );
   }
 
@@ -1235,7 +1436,7 @@ function App() {
     setBackgroundBrightness(preset.backgroundBrightness ?? 100);
     setBackgroundLocked(preset.backgroundLocked ?? false);
     setDirectBaseColor(preset.directBaseColor ?? false);
-    setPlacedItems(preset.placedItems ?? []);
+    setPlacedItems(normalizePlacedItems(preset.placedItems));
   }
 
   function changeTheme(id: string, colors: ThemeColors) {
@@ -1583,6 +1784,16 @@ function App() {
     });
   }
 
+  function bringWidgetToFront(id: WidgetId) {
+    setWidgets((previous) => ({
+      ...previous,
+      [id]: {
+        ...previous[id],
+        zIndex: nextPlannerZIndex(placedItems, previous),
+      },
+    }));
+  }
+
   function startWidgetPointer(
     event: ReactPointerEvent<HTMLElement>,
     id: WidgetId,
@@ -1603,14 +1814,6 @@ function App() {
       direction,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
-    setWidgets((previous) => {
-      const topZIndex =
-        Math.max(...Object.values(previous).map((item) => item.zIndex)) + 1;
-      return {
-        ...previous,
-        [id]: { ...previous[id], zIndex: topZIndex },
-      };
-    });
   }
 
   function moveWidgetPointer(event: ReactPointerEvent<HTMLDivElement>) {
@@ -1763,7 +1966,7 @@ function App() {
     setCalendarMemosByDate(data.calendarMemosByDate);
     setDiaryEntries(data.diaryEntries);
     setUserStickers(data.userStickers);
-    setPlacedItems(data.placedItems ?? []);
+    setPlacedItems(normalizePlacedItems(data.placedItems));
     setSavedDecorations(data.savedDecorations);
     setActiveSession(data.activeSession);
     setMode(data.mode);
@@ -1900,10 +2103,10 @@ function App() {
             </button>
             <button className={`sidebar-nav-btn${settingsPanel === "widgets" ? " active" : ""}`} type="button" onClick={() => setSettingsPanel("widgets")}>
               <svg className="sidebar-svg widget-sidebar-svg" viewBox="0 0 18 18" aria-hidden="true">
-                <rect x="1.5" y="1.5" width="6.4" height="6.4" rx="1.8" />
-                <path d="M13.2 1.8V8M10.1 4.9h6.2" />
-                <rect x="1.5" y="10.1" width="6.4" height="6.4" rx="1.8" />
-                <rect x="10.1" y="10.1" width="6.4" height="6.4" rx="1.8" />
+                <rect x="1.5" y="1.5" width="5.8" height="5.8" rx="1.6" />
+                <path d="M13.6 1.8V7M10.7 4.4h5.8" strokeLinecap="round" />
+                <rect x="1.5" y="10.7" width="5.8" height="5.8" rx="1.6" />
+                <rect x="10.7" y="10.7" width="5.8" height="5.8" rx="1.6" />
               </svg>
               <span className="nav-label">위젯</span>
             </button>
@@ -2011,11 +2214,22 @@ function App() {
           </div>
         </header>
 
-        <main className="workspace-stage">
+        <main
+          className={`workspace-stage${mainView === "planner" ? " planner-fixed-stage" : ""}`}
+          ref={workspaceStageRef}
+        >
           <section className={`view-section${mainView === "planner" ? " active" : ""}`} id="view-home">
             <div
               className="glass-board"
               ref={boardRef}
+              style={{
+                width: workspaceViewportSize.width
+                  ? `${workspaceMetrics.width}px`
+                  : undefined,
+                height: workspaceViewportSize.height
+                  ? `${workspaceMetrics.height}px`
+                  : undefined,
+              }}
               onPointerDown={(event) => {
                 if (event.target === event.currentTarget) deselectPlacedItems();
               }}
@@ -2023,10 +2237,27 @@ function App() {
               <PlacedItemsLayer
                 items={placedItems.filter((item) => item.host === "board")}
                 active={mainView === "planner"}
+                placement={pendingPlacedItem}
+                workspaceOrigin={{
+                  x: workspaceMetrics.originX,
+                  y: workspaceMetrics.originY,
+                }}
+                workspaceSize={{
+                  width: workspaceMetrics.width,
+                  height: workspaceMetrics.height,
+                }}
+                longPressMoves
                 onSelect={selectPlacedItem}
                 onDeselect={deselectPlacedItems}
                 onUpdate={updatePlacedItem}
                 onDrop={finishPlacedItemDrag}
+                onPlace={placePendingItem}
+                onPlacementUpdate={(patch) =>
+                  setPendingPlacedItem((pending) =>
+                    pending ? { ...pending, ...patch } : pending,
+                  )
+                }
+                onCancelPlacement={() => setPendingPlacedItem(null)}
                 onDelete={(id) =>
                   setPlacedItems((previous) =>
                     previous.filter((item) => item.id !== id),
@@ -2038,7 +2269,8 @@ function App() {
                 .map((widget) => (
                   <article
                     key={widget.id}
-                    className={`widget-card${widget.hero ? " hero-widget" : ""}${widget.minimized ? " minimized" : ""}${widget.id === "studyTime" ? " study-time-widget-card" : ""}${widget.id === "calendar" ? " calendar-widget-card" : ""}${widget.id === "music" ? " music-widget-card" : ""}${widgetPointerActionRef.current?.id === widget.id ? " dragging-now" : ""}`}
+                    className={`widget-card${widget.hero ? " hero-widget" : ""}${widget.minimized ? " minimized" : ""}${widget.id === "studyTime" ? " study-time-widget-card" : ""}${widget.id === "subjectStats" ? " subject-stats-widget-card" : ""}${widget.id === "calendar" ? " calendar-widget-card" : ""}${widget.id === "music" ? " music-widget-card" : ""}${widgetPointerActionRef.current?.id === widget.id ? " dragging-now" : ""}`}
+                    onPointerDownCapture={() => bringWidgetToFront(widget.id)}
                     style={{
                       left: `${widget.x}px`,
                       top: `${widget.y}px`,
@@ -2070,7 +2302,7 @@ function App() {
                       </button>
                       <span className="widget-title-group">{widget.title}</span>
                     </header>
-                    <div className={`widget-body${widget.id === "studyTime" ? " study-time-widget-body" : ""}`}>
+                    <div className={`widget-body${widget.id === "studyTime" ? " study-time-widget-body" : ""}${widget.id === "calendar" ? " calendar-widget-body" : ""}`}>
                       {widget.id === "studyTime" && (
                         <StudyTimeWidget
                           totalSeconds={todaySeconds}
@@ -2099,6 +2331,7 @@ function App() {
                           currentSubject={currentSubject}
                           onSelectSubject={selectSubject}
                           onAddSubject={addSubject}
+                          onRenameSubject={renameSubject}
                         />
                       )}
                       {widget.id === "todo" && (
@@ -2121,6 +2354,7 @@ function App() {
                           onSelectDate={selectDate}
                           onChangeMonth={setCalendarMonth}
                           onAddMemo={addCalendarMemo}
+                          onDeleteMemo={deleteCalendarMemo}
                         />
                       )}
                       {widget.id === "music" && (
@@ -2134,7 +2368,10 @@ function App() {
                         />
                       )}
                     </div>
-                    {(["tr", "r", "t", "b"] as const).map((direction) => (
+                    {(widget.id === "calendar"
+                      ? (["r"] as const)
+                      : (["tr", "r", "t", "b"] as const)
+                    ).map((direction) => (
                       <span
                         key={direction}
                         className={`resize-handle-${direction}`}
@@ -2279,7 +2516,10 @@ function App() {
                   onSelectSound={alarms.selectSound}
                   onAddCustomSound={alarms.addCustomSound}
                   onRemoveCustomSound={alarms.removeCustomSound}
-                  onPreviewSound={() => alarms.play(alarms.selectedSound)}
+                  onPreviewSound={() => {
+                    if (alarms.ringingLabel) alarms.stop();
+                    alarms.play(alarms.selectedSound, false);
+                  }}
                 />
               ) : displayedPaneNotice === "계정" ? (
                 <AccountPanel backup={backup} onRestore={restoreBackup} />

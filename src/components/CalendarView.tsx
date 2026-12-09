@@ -60,6 +60,12 @@ function formatDateHeading(date: string) {
   return `${year}년 ${month}월 ${day}일`;
 }
 
+function getMemoTextColor(memo: CalendarMemo) {
+  return memo.color && memo.color !== "#111318"
+    ? memo.color
+    : "var(--text-main)";
+}
+
 export function CalendarView({
   selectedDate,
   month,
@@ -159,7 +165,9 @@ export function CalendarView({
         onKeyDown={(event) => handleCellKeyDown(event, date)}
       >
         <div className="notion-day-header">
-          <span className="notion-day-num">
+          <span
+            className={`notion-day-num${cellDate.getDate() === 1 ? " month-day-num" : ""}`}
+          >
             {cellDate.getDate() === 1
               ? `${cellDate.getMonth() + 1}/${cellDate.getDate()}`
               : cellDate.getDate()}
@@ -176,12 +184,12 @@ export function CalendarView({
             className="notion-event-bar"
             key={memo.id}
             style={{
-              color: memo.color || "#111318",
+              color: getMemoTextColor(memo),
               background:
                 memo.highlight && memo.highlight !== "transparent"
                   ? memo.highlight
-                  : "rgba(17,19,24,0.05)",
-              borderLeftColor: memo.color || "var(--accent-color)",
+                  : `color-mix(in srgb, ${getMemoTextColor(memo)} 12%, rgba(var(--card-rgb), 0.96))`,
+              borderLeftColor: getMemoTextColor(memo),
             }}
             title={memo.text}
           >
@@ -239,7 +247,14 @@ export function CalendarView({
       <div className="notion-dow-header">
         {WEEKDAYS.map((day) => <div className="notion-dow-cell" key={day}>{day}</div>)}
       </div>
-      <div className="notion-grid-body">{cells}</div>
+      <div
+        className="notion-grid-body"
+        style={{
+          gridTemplateRows: `repeat(${totalCells / 7}, minmax(0, 1fr))`,
+        }}
+      >
+        {cells}
+      </div>
 
       <div className="notion-detail-drawer">
         <div className="panel-header-row">
@@ -365,9 +380,11 @@ export function CalendarView({
               <span
                 className="cal-line-item-badge"
                 style={{
-                  color: memo.color || "#111318",
+                  color: getMemoTextColor(memo),
                   background:
-                    memo.highlight === "transparent" ? "transparent" : memo.highlight,
+                    memo.highlight === "transparent"
+                      ? `color-mix(in srgb, ${getMemoTextColor(memo)} 12%, rgba(var(--card-rgb), 0.96))`
+                      : memo.highlight,
                 }}
               >
                 {memo.text}

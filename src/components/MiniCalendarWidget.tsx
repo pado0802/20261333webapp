@@ -10,6 +10,7 @@ type MiniCalendarWidgetProps = {
   onSelectDate: (date: string) => void;
   onChangeMonth: (month: string) => void;
   onAddMemo: (date: string, text: string) => void;
+  onDeleteMemo: (date: string, id: string) => void;
 };
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -26,6 +27,7 @@ export function MiniCalendarWidget({
   onSelectDate,
   onChangeMonth,
   onAddMemo,
+  onDeleteMemo,
 }: MiniCalendarWidgetProps) {
   const [memoDraft, setMemoDraft] = useState("");
   const [year, monthNumber] = month.split("-").map(Number);
@@ -135,15 +137,30 @@ export function MiniCalendarWidget({
               key={memo.id}
               title={memo.text}
               style={{
-                color: memo.color || "var(--text-main)",
+                color:
+                  memo.color && memo.color !== "#111318"
+                    ? memo.color
+                    : "var(--text-main)",
                 background:
                   memo.highlight && memo.highlight !== "transparent"
                     ? memo.highlight
                     : "rgba(var(--card-rgb), 0.55)",
-                borderLeftColor: memo.color || "var(--accent-color)",
+                borderLeftColor:
+                  memo.color && memo.color !== "#111318"
+                    ? memo.color
+                    : "var(--accent-color)",
               }}
             >
-              {memo.text}
+              <span>{memo.text}</span>
+              <button
+                type="button"
+                className="cal-widget-memo-delete"
+                aria-label={`${memo.text} 삭제`}
+                title="메모 삭제"
+                onClick={() => onDeleteMemo(selectedDate, memo.id)}
+              >
+                ×
+              </button>
             </div>
           ))}
         </div>

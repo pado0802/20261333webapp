@@ -45,6 +45,7 @@ export type PlacedItem = {
   w: number;
   h: number;
   rotate: number;
+  opacity?: number;
   zIndex: number;
   locked: boolean;
   naturalW?: number;

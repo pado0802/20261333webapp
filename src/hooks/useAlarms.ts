@@ -55,6 +55,14 @@ function getKoreaClock(date: Date) {
   };
 }
 
+function formatRingingLabel(alarms: Alarm[]) {
+  return alarms
+    .map((alarm) =>
+      alarm.label ? `${alarm.time} · ${alarm.label}` : `${alarm.time} 알람`,
+    )
+    .join(", ");
+}
+
 export function useAlarms() {
   const [alarms, setAlarms] = useState<Alarm[]>([]);
   const [selectedSound, setSelectedSound] = useState<AlarmSound>("siren");
@@ -63,6 +71,8 @@ export function useAlarms() {
   const [error, setError] = useState("");
   const audioContextRef = useRef<AudioContext | null>(null);
   const customAudioRef = useRef<HTMLAudioElement | null>(null);
+  const ringIntervalRef = useRef<number | null>(null);
+  const ringingAlarmIdsRef = useRef<string[]>([]);
   const lastTriggeredMinuteRef = useRef("");
 
   useEffect(() => {
@@ -80,12 +90,15 @@ export function useAlarms() {
     }
   }, []);
 
-  const stop = useCallback(() => {
+  const stopPlayback = useCallback(() => {
+    if (ringIntervalRef.current !== null) {
+      window.clearInterval(ringIntervalRef.current);
+      ringIntervalRef.current = null;
+    }
     const context = audioContextRef.current;
     audioContextRef.current = null;
     const customAudio = customAudioRef.current;
     customAudioRef.current = null;
-    setRingingLabel("");
     if (customAudio) {
       customAudio.pause();
       customAudio.currentTime = 0;
@@ -97,13 +110,29 @@ export function useAlarms() {
     }
   }, []);
 
-  const play = useCallback((sound: AlarmSound) => {
-    stop();
+  const stop = useCallback(() => {
+    const ringingIds = ringingAlarmIdsRef.current;
+    ringingAlarmIdsRef.current = [];
+    stopPlayback();
+    setRingingLabel("");
+    if (ringingIds.length > 0) {
+      const ringingIdSet = new Set(ringingIds);
+      setAlarms((current) =>
+        current.map((alarm) =>
+          ringingIdSet.has(alarm.id) ? { ...alarm, enabled: false } : alarm,
+        ),
+      );
+    }
+  }, [stopPlayback]);
+
+  const play = useCallback((sound: AlarmSound, repeat = true) => {
+    stopPlayback();
     setError("");
 
     const customSound = customSounds.find((item) => item.id === sound);
     if (customSound) {
       const audio = new Audio(customSound.dataUrl);
+      audio.loop = repeat;
       customAudioRef.current = audio;
       void audio.play().catch((audioError: unknown) => {
         if (customAudioRef.current !== audio) return;
@@ -121,76 +150,90 @@ export function useAlarms() {
       return;
     }
 
-    let context: AudioContext | null = null;
+    let activeContext: AudioContext | null = null;
     try {
-      context = new AudioContext();
+      const context = new AudioContext();
+      activeContext = context;
       audioContextRef.current = context;
-      const startAt = context.currentTime;
-      const tone = (
-        frequency: number,
-        offset: number,
-        duration: number,
-        type: OscillatorType,
-        volume: number,
-      ) => {
-        const oscillator = context!.createOscillator();
-        const gain = context!.createGain();
-        oscillator.type = type;
-        oscillator.frequency.setValueAtTime(frequency, startAt + offset);
-        gain.gain.setValueAtTime(volume, startAt + offset);
-        gain.gain.exponentialRampToValueAtTime(
-          0.001,
-          startAt + offset + duration,
-        );
-        oscillator.connect(gain);
-        gain.connect(context!.destination);
-        oscillator.start(startAt + offset);
-        oscillator.stop(startAt + offset + duration);
-      };
-
-      if (sound === "horn") {
-        [0, 0.36, 0.72].forEach((offset) => {
-          tone(440, offset, 0.28, "sawtooth", 0.34);
-          tone(554.37, offset, 0.28, "sawtooth", 0.34);
-        });
-      } else if (sound === "laser") {
-        [0, 0.11, 0.22, 0.33, 0.55, 0.66, 0.77, 0.88].forEach((offset) => {
-          tone(1960, offset, 0.08, "square", 0.32);
-        });
-      } else if (sound === "schoolbell") {
-        [0, 0.22, 0.44, 0.66, 0.88].forEach((offset) => {
-          tone(1046.5, offset, 0.2, "sawtooth", 0.3);
-          tone(1567.98, offset, 0.2, "square", 0.24);
-        });
-      } else {
-        for (let index = 0; index < 3; index += 1) {
-          const offset = index * 0.45;
+      const scheduleSound = () => {
+        if (
+          audioContextRef.current !== context ||
+          context.state === "closed"
+        ) {
+          return;
+        }
+        const startAt = context.currentTime;
+        const tone = (
+          frequency: number,
+          offset: number,
+          duration: number,
+          type: OscillatorType,
+          volume: number,
+        ) => {
           const oscillator = context.createOscillator();
           const gain = context.createGain();
-          oscillator.type = "sawtooth";
-          oscillator.frequency.setValueAtTime(780, startAt + offset);
-          oscillator.frequency.linearRampToValueAtTime(
-            1680,
-            startAt + offset + 0.22,
-          );
-          oscillator.frequency.linearRampToValueAtTime(
-            780,
-            startAt + offset + 0.42,
-          );
-          gain.gain.setValueAtTime(0.36, startAt + offset);
+          oscillator.type = type;
+          oscillator.frequency.setValueAtTime(frequency, startAt + offset);
+          gain.gain.setValueAtTime(volume, startAt + offset);
           gain.gain.exponentialRampToValueAtTime(
-            0.01,
-            startAt + offset + 0.43,
+            0.001,
+            startAt + offset + duration,
           );
           oscillator.connect(gain);
           gain.connect(context.destination);
           oscillator.start(startAt + offset);
-          oscillator.stop(startAt + offset + 0.44);
+          oscillator.stop(startAt + offset + duration);
+        };
+
+        if (sound === "horn") {
+          [0, 0.36, 0.72].forEach((offset) => {
+            tone(440, offset, 0.28, "sawtooth", 0.34);
+            tone(554.37, offset, 0.28, "sawtooth", 0.34);
+          });
+        } else if (sound === "laser") {
+          [0, 0.11, 0.22, 0.33, 0.55, 0.66, 0.77, 0.88].forEach((offset) => {
+            tone(1960, offset, 0.08, "square", 0.32);
+          });
+        } else if (sound === "schoolbell") {
+          [0, 0.22, 0.44, 0.66, 0.88].forEach((offset) => {
+            tone(1046.5, offset, 0.2, "sawtooth", 0.3);
+            tone(1567.98, offset, 0.2, "square", 0.24);
+          });
+        } else {
+          for (let index = 0; index < 3; index += 1) {
+            const offset = index * 0.45;
+            const oscillator = context.createOscillator();
+            const gain = context.createGain();
+            oscillator.type = "sawtooth";
+            oscillator.frequency.setValueAtTime(780, startAt + offset);
+            oscillator.frequency.linearRampToValueAtTime(
+              1680,
+              startAt + offset + 0.22,
+            );
+            oscillator.frequency.linearRampToValueAtTime(
+              780,
+              startAt + offset + 0.42,
+            );
+            gain.gain.setValueAtTime(0.36, startAt + offset);
+            gain.gain.exponentialRampToValueAtTime(
+              0.01,
+              startAt + offset + 0.43,
+            );
+            oscillator.connect(gain);
+            gain.connect(context.destination);
+            oscillator.start(startAt + offset);
+            oscillator.stop(startAt + offset + 0.44);
+          }
         }
+      };
+
+      scheduleSound();
+      if (repeat) {
+        ringIntervalRef.current = window.setInterval(scheduleSound, 1500);
       }
     } catch (audioError) {
-      if (context && context.state !== "closed") {
-        void context.close().catch((closeError: unknown) => {
+      if (activeContext && activeContext.state !== "closed") {
+        void activeContext.close().catch((closeError: unknown) => {
           console.error("Could not close the failed alarm audio context.", closeError);
         });
       }
@@ -201,7 +244,7 @@ export function useAlarms() {
           : "알람 소리를 재생하지 못했습니다.",
       );
     }
-  }, [customSounds, stop]);
+  }, [customSounds, stopPlayback]);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -214,14 +257,9 @@ export function useAlarms() {
       if (matchingAlarms.length === 0) return;
 
       lastTriggeredMinuteRef.current = clock.minuteKey;
+      ringingAlarmIdsRef.current = matchingAlarms.map((alarm) => alarm.id);
       play(selectedSound);
-      setRingingLabel(
-        matchingAlarms
-          .map((alarm) =>
-            alarm.label ? `${alarm.time} · ${alarm.label}` : `${alarm.time} 알람`,
-          )
-          .join(", "),
-      );
+      setRingingLabel(formatRingingLabel(matchingAlarms));
       setAlarms((current) =>
         current.map((alarm) =>
           alarm.repeat === "once" && matchingAlarms.some((match) => match.id === alarm.id)
@@ -233,7 +271,7 @@ export function useAlarms() {
     return () => window.clearInterval(intervalId);
   }, [alarms, play, selectedSound]);
 
-  useEffect(() => stop, [stop]);
+  useEffect(() => stopPlayback, [stopPlayback]);
 
   const add = useCallback((time: string, repeat: AlarmRepeat, label: string) => {
     setAlarms((current) => [
@@ -249,14 +287,42 @@ export function useAlarms() {
   }, []);
 
   const toggle = useCallback((id: string, enabled: boolean) => {
+    if (!enabled && ringingAlarmIdsRef.current.includes(id)) {
+      const remainingIds = ringingAlarmIdsRef.current.filter(
+        (ringingId) => ringingId !== id,
+      );
+      ringingAlarmIdsRef.current = remainingIds;
+      if (remainingIds.length === 0) {
+        stopPlayback();
+        setRingingLabel("");
+      } else {
+        setRingingLabel(
+          formatRingingLabel(alarms.filter((alarm) => remainingIds.includes(alarm.id))),
+        );
+      }
+    }
     setAlarms((current) =>
       current.map((alarm) => (alarm.id === id ? { ...alarm, enabled } : alarm)),
     );
-  }, []);
+  }, [alarms, stopPlayback]);
 
   const remove = useCallback((id: string) => {
+    if (ringingAlarmIdsRef.current.includes(id)) {
+      const remainingIds = ringingAlarmIdsRef.current.filter(
+        (ringingId) => ringingId !== id,
+      );
+      ringingAlarmIdsRef.current = remainingIds;
+      if (remainingIds.length === 0) {
+        stopPlayback();
+        setRingingLabel("");
+      } else {
+        setRingingLabel(
+          formatRingingLabel(alarms.filter((alarm) => remainingIds.includes(alarm.id))),
+        );
+      }
+    }
     setAlarms((current) => current.filter((alarm) => alarm.id !== id));
-  }, []);
+  }, [alarms, stopPlayback]);
 
   const addCustomSound = useCallback((sound: CustomAlarmSound) => {
     const nextSounds = [...customSounds, sound];
@@ -294,12 +360,14 @@ export function useAlarms() {
 
   const replace = useCallback(
     (nextAlarms: Alarm[], nextSound: AlarmSound) => {
-      stop();
+      ringingAlarmIdsRef.current = [];
+      stopPlayback();
+      setRingingLabel("");
       setAlarms(nextAlarms);
       setSelectedSound(nextSound);
       lastTriggeredMinuteRef.current = "";
     },
-    [stop],
+    [stopPlayback],
   );
 
   return {
