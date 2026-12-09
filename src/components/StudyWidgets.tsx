@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import type { ActiveSession, TimerMode, Todo } from "../types";
 
 type StudyTimeWidgetProps = {
@@ -12,8 +12,9 @@ export function StudyTimeWidget({
   goalMinutes,
   onGoalMinutesChange,
 }: StudyTimeWidgetProps) {
-  const [editingGoal, setEditingGoal] = useState(false);
   const [goalInput, setGoalInput] = useState(String(goalMinutes));
+  const goalDialogRef = useRef<HTMLDialogElement>(null);
+  const goalInputRef = useRef<HTMLInputElement>(null);
   const progress = Math.min(
     100,
     Math.round((totalSeconds / Math.max(60, goalMinutes * 60)) * 100),
@@ -27,7 +28,15 @@ export function StudyTimeWidget({
     if (!Number.isFinite(minutes)) return;
 
     onGoalMinutesChange(Math.min(1440, Math.max(10, Math.round(minutes))));
-    setEditingGoal(false);
+    goalDialogRef.current?.close();
+  }
+
+  function openGoalEditor() {
+    setGoalInput(String(goalMinutes));
+    goalDialogRef.current?.showModal();
+    const input = goalInputRef.current;
+    input?.focus();
+    window.requestAnimationFrame(() => input?.select());
   }
 
   return (
@@ -35,55 +44,22 @@ export function StudyTimeWidget({
       <div className="today-hms-hero">{formatTime(totalSeconds)}</div>
       <div className="today-goal-line">
         <span className="today-goal-caption">오늘의 목표 시간</span>
-        {editingGoal ? (
-          <form className="today-goal-edit-form" onSubmit={submitGoal}>
-            <input
-              type="number"
-              className="today-goal-input"
-              min={10}
-              max={1440}
-              step={1}
-              value={goalInput}
-              onChange={(event) => setGoalInput(event.target.value)}
-              aria-label="하루 공부 목표 분"
-              required
-              autoFocus
-            />
-            <button type="submit" className="today-goal-action" aria-label="목표 시간 저장">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m5 12 4 4L19 6" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              className="today-goal-action"
-              aria-label="목표 시간 변경 취소"
-              onClick={() => setEditingGoal(false)}
-            >
-              ×
-            </button>
-          </form>
-        ) : (
-          <div className="today-goal-value-group">
-            <strong className="today-goal-value">
-              {goalHours}시간 {goalRemainder}분
-            </strong>
-            <button
-              type="button"
-              className="today-goal-action"
-              aria-label="목표 시간 변경"
-              title="목표 시간 변경"
-              onClick={() => {
-                setGoalInput(String(goalMinutes));
-                setEditingGoal(true);
-              }}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m14 4 6 6M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" />
-              </svg>
-            </button>
-          </div>
-        )}
+        <div className="today-goal-value-group">
+          <strong className="today-goal-value">
+            {goalHours}시간 {goalRemainder}분
+          </strong>
+          <button
+            type="button"
+            className="today-goal-action"
+            aria-label="목표 시간 변경"
+            title="목표 시간 변경"
+            onClick={openGoalEditor}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m14 4 6 6M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" />
+            </svg>
+          </button>
+        </div>
       </div>
       <div className="today-goal-divider" />
       <div className="today-goal-summary">
@@ -100,6 +76,55 @@ export function StudyTimeWidget({
       >
         <div className="goal-fill" style={{ width: `${progress}%` }} />
       </div>
+      <dialog
+        ref={goalDialogRef}
+        className="today-goal-edit-dialog"
+        aria-labelledby="today-goal-dialog-title"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) goalDialogRef.current?.close();
+        }}
+      >
+        <form className="today-goal-edit-form" onSubmit={submitGoal}>
+          <h2 id="today-goal-dialog-title" className="today-goal-dialog-title">
+            오늘 목표 시간
+          </h2>
+          <label className="today-goal-dialog-label" htmlFor="today-goal-minutes">
+            목표 공부 시간 (분)
+          </label>
+          <input
+            ref={goalInputRef}
+            id="today-goal-minutes"
+            type="number"
+            className="today-goal-input"
+            min={10}
+            max={1440}
+            step={1}
+            inputMode="numeric"
+            enterKeyHint="done"
+            value={goalInput}
+            onChange={(event) => setGoalInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                goalDialogRef.current?.close();
+              }
+            }}
+            required
+          />
+          <div className="today-goal-edit-actions">
+            <button type="submit" className="today-goal-dialog-button primary">
+              저장
+            </button>
+            <button
+              type="button"
+              className="today-goal-dialog-button"
+              onClick={() => goalDialogRef.current?.close()}
+            >
+              취소
+            </button>
+          </div>
+        </form>
+      </dialog>
     </div>
   );
 }

@@ -588,9 +588,6 @@
     }
     .widget-sidebar-svg {
       display: block;
-      background-color: currentColor;
-      mask: url("../assets/widget-sidebar.png") center / contain no-repeat;
-      -webkit-mask: url("../assets/widget-sidebar.png") center / contain no-repeat;
     }
 
     .sidebar-bottom-group {
@@ -2419,6 +2416,10 @@
       gap: 6px;
       transform-origin: top left;
     }
+    .widget-body.study-time-widget-body {
+      padding-top: 7px;
+      padding-bottom: 0;
+    }
 
     .resize-handle-tr {
       position: absolute;
@@ -2492,6 +2493,7 @@
       gap: 4px;
       text-align: left;
       min-height: 0;
+      padding-bottom: 8px;
     }
     .today-hms-hero {
       font-size: clamp(32px, calc(2.45rem * var(--font-scale)), 56px);
@@ -2516,8 +2518,7 @@
       font-weight: 500;
       white-space: nowrap;
     }
-    .today-goal-value-group,
-    .today-goal-edit-form {
+    .today-goal-value-group {
       display: inline-flex;
       align-items: center;
       gap: 5px;
@@ -2551,16 +2552,66 @@
       stroke-linejoin: round;
     }
     .today-goal-input {
-      width: 62px;
-      height: 25px;
-      padding: 0 4px;
+      width: 100%;
+      min-height: 44px;
+      padding: 0 12px;
       border: 1px solid var(--border-subtle);
-      border-radius: 6px;
+      border-radius: 8px;
       background: rgba(var(--card-rgb), 0.9);
       color: var(--text-main);
-      font-size: calc(0.7rem * var(--font-scale));
+      font-size: max(16px, calc(0.9rem * var(--font-scale)));
       font-weight: 700;
-      text-align: center;
+    }
+    .today-goal-edit-dialog {
+      width: min(360px, calc(100vw - 32px));
+      max-width: calc(100vw - 32px);
+      margin: auto;
+      padding: 22px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      background: rgba(var(--card-rgb), 0.98);
+      color: var(--text-main);
+      box-shadow: 0 18px 56px rgba(0, 0, 0, 0.24);
+    }
+    .today-goal-edit-dialog::backdrop {
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(2px);
+    }
+    .today-goal-edit-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .today-goal-dialog-title {
+      margin: 0 0 4px;
+      color: var(--text-main);
+      font-size: calc(1.05rem * var(--font-scale));
+      font-weight: 800;
+    }
+    .today-goal-dialog-label {
+      color: var(--text-sub);
+      font-size: calc(0.82rem * var(--font-scale));
+    }
+    .today-goal-edit-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .today-goal-dialog-button {
+      min-height: 44px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      background: rgba(var(--card-rgb), 0.9);
+      color: var(--text-main);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .today-goal-dialog-button.primary {
+      border-color: var(--accent-color);
+      background: var(--accent-color);
+      color: #fff;
     }
     .today-goal-divider {
       width: 100%;
@@ -3648,6 +3699,9 @@
         width: 100% !important;
         height: auto !important;
         min-height: 156px;
+      }
+      .widget-card.study-time-widget-card:not(.minimized) {
+        min-height: 178px;
       }
       .widget-card.minimized {
         min-height: max(38px, calc(31.5px * var(--font-scale) + 2px)) !important;

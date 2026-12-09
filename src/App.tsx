@@ -1899,7 +1899,12 @@ function App() {
               <span className="nav-label">테마</span>
             </button>
             <button className={`sidebar-nav-btn${settingsPanel === "widgets" ? " active" : ""}`} type="button" onClick={() => setSettingsPanel("widgets")}>
-              <span className="sidebar-svg widget-sidebar-svg" aria-hidden="true" />
+              <svg className="sidebar-svg widget-sidebar-svg" viewBox="0 0 18 18" aria-hidden="true">
+                <rect x="1.5" y="1.5" width="6.4" height="6.4" rx="1.8" />
+                <path d="M13.2 1.8V8M10.1 4.9h6.2" />
+                <rect x="1.5" y="10.1" width="6.4" height="6.4" rx="1.8" />
+                <rect x="10.1" y="10.1" width="6.4" height="6.4" rx="1.8" />
+              </svg>
               <span className="nav-label">위젯</span>
             </button>
             <button className={`sidebar-nav-btn${paneNotice === "꾸미기" ? " active" : ""}`} type="button" onClick={() => setPaneNotice("꾸미기")}>
@@ -2033,7 +2038,7 @@ function App() {
                 .map((widget) => (
                   <article
                     key={widget.id}
-                    className={`widget-card${widget.hero ? " hero-widget" : ""}${widget.minimized ? " minimized" : ""}${widgetPointerActionRef.current?.id === widget.id ? " dragging-now" : ""}`}
+                    className={`widget-card${widget.hero ? " hero-widget" : ""}${widget.minimized ? " minimized" : ""}${widget.id === "studyTime" ? " study-time-widget-card" : ""}${widgetPointerActionRef.current?.id === widget.id ? " dragging-now" : ""}`}
                     style={{
                       left: `${widget.x}px`,
                       top: `${widget.y}px`,
@@ -2065,7 +2070,7 @@ function App() {
                       </button>
                       <span className="widget-title-group">{widget.title}</span>
                     </header>
-                    <div className="widget-body">
+                    <div className={`widget-body${widget.id === "studyTime" ? " study-time-widget-body" : ""}`}>
                       {widget.id === "studyTime" && (
                         <StudyTimeWidget
                           totalSeconds={todaySeconds}
