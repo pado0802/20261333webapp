@@ -57,6 +57,7 @@ import type {
 } from "./types";
 import { DEFAULT_STICKERS } from "./data/defaultStickers";
 import { PRETENDARD_FONT_FAMILY } from "./constants";
+import { readBrowserState, writeBrowserState } from "./utils/browserPersistence";
 
 type MainView = "planner" | "calendar" | "records" | "diary";
 type WidgetId =
@@ -140,6 +141,7 @@ type BackupData = {
   titleScale?: number;
   alarms: Alarm[];
   alarmSound: AlarmSound;
+  whiteNoiseVolume?: number;
 };
 
 type AppBackup = {
@@ -380,7 +382,13 @@ function isActiveSession(value: unknown): value is ActiveSession {
     typeof value.subject === "string" &&
     (value.mode === "stopwatch" || value.mode === "timer" || value.mode === "pomodoro") &&
     (value.phase === "focus" || value.phase === "break") &&
-    typeof value.durationSeconds === "number"
+    typeof value.durationSeconds === "number" &&
+    (value.accumulatedSeconds === undefined ||
+      (typeof value.accumulatedSeconds === "number" &&
+        Number.isFinite(value.accumulatedSeconds) &&
+        value.accumulatedSeconds >= 0)) &&
+    (value.pausedAt === undefined ||
+      (typeof value.pausedAt === "number" && Number.isFinite(value.pausedAt)))
   );
 }
 
@@ -502,6 +510,11 @@ function isAppBackup(value: unknown): value is AppBackup {
         data.titleScale >= 0.7 &&
         data.titleScale <= 2.1)) &&
     isAlarmArray(data.alarms) &&
+    (!("whiteNoiseVolume" in data) ||
+      (typeof data.whiteNoiseVolume === "number" &&
+        Number.isFinite(data.whiteNoiseVolume) &&
+        data.whiteNoiseVolume >= 0 &&
+        data.whiteNoiseVolume <= 100)) &&
     (data.alarmSound === "siren" ||
       data.alarmSound === "horn" ||
       data.alarmSound === "laser" ||
@@ -513,17 +526,17 @@ function isAppBackup(value: unknown): value is AppBackup {
 
 const INITIAL_WIDGETS: Record<WidgetId, WidgetLayout> = {
   studyTime: { id: "studyTime", title: "오늘 공부 시간", x: 12, y: 10, w: 310, h: 178, baseW: 310, baseH: 178, visible: true, minimized: false, hero: true, zIndex: 11 },
-  focusSession: { id: "focusSession", title: "과목 & 집중 타이머", x: 334, y: 10, w: 340, h: 178, baseW: 340, baseH: 178, visible: true, minimized: false, hero: true, zIndex: 12 },
+  focusSession: { id: "focusSession", title: "집중 타이머", x: 334, y: 10, w: 340, h: 380, baseW: 340, baseH: 380, visible: true, minimized: false, hero: true, zIndex: 12 },
   subjectStats: { id: "subjectStats", title: "과목별 공부 시간", x: 706, y: 10, w: 320, h: 354, baseW: 320, baseH: 354, visible: true, minimized: false, hero: false, zIndex: 13 },
   todo: { id: "todo", title: "TO-DO LIST", x: 12, y: 200, w: 310, h: 184, baseW: 310, baseH: 184, visible: true, minimized: false, hero: false, zIndex: 14 },
-  calendar: { id: "calendar", title: "캘린더", x: 334, y: 212, w: 360, h: 360, baseW: 360, baseH: 360, visible: true, minimized: false, hero: false, zIndex: 15 },
+  calendar: { id: "calendar", title: "캘린더", x: 334, y: 402, w: 360, h: 360, baseW: 360, baseH: 360, visible: true, minimized: false, hero: false, zIndex: 15 },
   memo: { id: "memo", title: "메모", x: 706, y: 374, w: 270, h: 184, baseW: 270, baseH: 184, visible: true, minimized: false, hero: false, zIndex: 16 },
   music: { id: "music", title: "MUSIC PLAYER", x: 12, y: 396, w: 310, h: 360, baseW: 310, baseH: 360, visible: true, minimized: false, hero: false, zIndex: 17 },
   room: { id: "room", title: "STUDY ROOM", x: 484, y: 396, w: 310, h: 164, baseW: 310, baseH: 164, visible: false, minimized: false, hero: false, zIndex: 18 },
 };
 
 function subjectStatsHeightForCount(count: number) {
-  return Math.min(INITIAL_WIDGETS.subjectStats.h, 205 + count * 42);
+  return Math.min(400, 205 + count * 52);
 }
 
 const PLANNER_WIDGET_IDS: WidgetId[] = [
@@ -598,6 +611,87 @@ function elapsedSecondsToday(start: number, end: number) {
   return Math.max(0, Math.floor((end - Math.max(start, midnight)) / 1000));
 }
 
+function activeRunEndAt(session: ActiveSession, now: number) {
+  if (session.pausedAt !== undefined) return session.startedAt;
+  if (session.mode === "stopwatch") return now;
+
+  const remainingSeconds = Math.max(
+    0,
+    session.durationSeconds - (session.accumulatedSeconds ?? 0),
+  );
+  return Math.min(now, session.startedAt + remainingSeconds * 1000);
+}
+
+function activeRunSeconds(session: ActiveSession, now: number) {
+  return Math.max(
+    0,
+    Math.floor((activeRunEndAt(session, now) - session.startedAt) / 1000),
+  );
+}
+
+function activeSessionSeconds(session: ActiveSession, now: number) {
+  return Math.max(0, Math.floor(session.accumulatedSeconds ?? 0)) +
+    activeRunSeconds(session, now);
+}
+
+function createPersistentBackup(backup: AppBackup, now: number): AppBackup {
+  const activeSession = backup.data.activeSession;
+  if (!activeSession || activeSession.pausedAt !== undefined) {
+    return { ...backup, createdAt: new Date(now).toISOString() };
+  }
+
+  const segmentEndAt = activeRunEndAt(activeSession, now);
+  const runSeconds = Math.max(
+    0,
+    Math.floor((segmentEndAt - activeSession.startedAt) / 1000),
+  );
+  const elapsedSeconds =
+    Math.max(0, Math.floor(activeSession.accumulatedSeconds ?? 0)) +
+    runSeconds;
+  const completedCountdown =
+    activeSession.mode !== "stopwatch" &&
+    activeSession.mode !== "pomodoro" &&
+    elapsedSeconds >= activeSession.durationSeconds;
+  const sessions =
+    activeSession.phase !== "break" && segmentEndAt > activeSession.startedAt
+      ? [
+          ...backup.data.sessions,
+          ...splitSession(
+            activeSession.subject,
+            activeSession.startedAt,
+            segmentEndAt,
+          ),
+        ]
+      : backup.data.sessions;
+
+  return {
+    ...backup,
+    createdAt: new Date(now).toISOString(),
+    data: {
+      ...backup.data,
+      sessions,
+      activeSession: completedCountdown
+        ? null
+        : {
+            ...activeSession,
+            startedAt: segmentEndAt,
+            accumulatedSeconds: elapsedSeconds,
+            pausedAt: segmentEndAt,
+          },
+    },
+  };
+}
+
+function createPortableBackup(backup: AppBackup, now: number): AppBackup {
+  const snapshot = createPersistentBackup(backup, now);
+  return snapshot.data.alarmSound.startsWith("custom-sound-")
+    ? {
+        ...snapshot,
+        data: { ...snapshot.data, alarmSound: "siren" },
+      }
+    : snapshot;
+}
+
 function App() {
   const boardRef = useRef<HTMLDivElement>(null);
   const workspaceStageRef = useRef<HTMLElement | null>(null);
@@ -613,8 +707,8 @@ function App() {
   const whiteNoise = useWhiteNoise();
   const alarms = useAlarms();
   const [now, setNow] = useState(Date.now());
-  const [mode, setMode] = useState<TimerMode>("stopwatch");
-  const [timerMinutes, setTimerMinutes] = useState(10);
+  const [mode, setMode] = useState<TimerMode>("timer");
+  const [timerMinutes, setTimerMinutes] = useState(25);
   const [activeSession, setActiveSession] = useState<ActiveSession | null>(
     null,
   );
@@ -702,6 +796,11 @@ function App() {
   const [titleResizeActive, setTitleResizeActive] = useState(false);
   const [paneNotice, setPaneNotice] = useState<string | null>(null);
   const [displayedPaneNotice, setDisplayedPaneNotice] = useState(paneNotice);
+  const [storageReady, setStorageReady] = useState(false);
+  const [storageStatus, setStorageStatus] = useState<
+    "loading" | "saving" | "saved" | "error"
+  >("loading");
+  const [storageError, setStorageError] = useState("");
 
   useEffect(() => {
     if (paneNotice !== null) {
@@ -806,8 +905,9 @@ function App() {
     document.body.classList.toggle("dark-bg", colorIsDark(themeColors.background));
   }, [themeColors.background]);
 
-  const currentSubject =
-    activeSession?.subject || activeSubject || subjects[0] || "과목 없음";
+  const currentSubject = activeSession
+    ? activeSession.subject || "과목 없음"
+    : activeSubject || "과목 없음";
   const subjectStatsAutoFit =
     subjectStatsAutoFitEnabledRef.current &&
     subjects.length > 0 &&
@@ -827,13 +927,16 @@ function App() {
   const activeMode = activeSession?.mode ?? mode;
   const isCountdown = activeMode !== "stopwatch";
   const currentElapsed = activeSession
-    ? Math.max(0, Math.floor((now - activeSession.startedAt) / 1000))
+    ? activeSessionSeconds(activeSession, now)
     : 0;
   const today = todayKey(new Date(now));
   const todos = todosByDate[today] ?? [];
   const activeTodaySeconds =
     activeSession && activeSession.phase !== "break"
-      ? elapsedSecondsToday(activeSession.startedAt, now)
+      ? elapsedSecondsToday(
+          activeSession.startedAt,
+          activeRunEndAt(activeSession, now),
+        )
       : 0;
   const todaySeconds =
     sessions.reduce(
@@ -850,7 +953,7 @@ function App() {
         : 0);
   const displaySeconds = activeSession
     ? isCountdown
-      ? timerLimit - currentElapsed
+      ? Math.max(0, timerLimit - currentElapsed)
       : currentElapsed
     : isCountdown
       ? timerLimit
@@ -859,7 +962,7 @@ function App() {
   const subjectTotals = useMemo(() => {
     const totals = new Map<string, number>();
     sessions.forEach((session) => {
-      if (session.date !== today) return;
+      if (session.date !== today || !session.subject) return;
       totals.set(
         session.subject,
         (totals.get(session.subject) ?? 0) + session.seconds,
@@ -902,11 +1005,19 @@ function App() {
     if (!activeSession) return;
 
     const endedAt = Date.now();
-    const elapsed = Math.floor((endedAt - activeSession.startedAt) / 1000);
-    if (activeSession.phase !== "break" && elapsed >= 5) {
+    const segmentEndAt = activeRunEndAt(activeSession, endedAt);
+    if (
+      activeSession.pausedAt === undefined &&
+      activeSession.phase !== "break" &&
+      segmentEndAt > activeSession.startedAt
+    ) {
       setSessions((previous) => [
         ...previous,
-        ...splitSession(activeSession.subject, activeSession.startedAt, endedAt),
+        ...splitSession(
+          activeSession.subject,
+          activeSession.startedAt,
+          segmentEndAt,
+        ),
       ]);
     }
 
@@ -919,6 +1030,7 @@ function App() {
           mode: "pomodoro",
           phase: "break",
           durationSeconds: 5 * 60,
+          accumulatedSeconds: 0,
         });
       } else {
         setActiveSession({
@@ -927,6 +1039,7 @@ function App() {
           mode: "pomodoro",
           phase: "focus",
           durationSeconds: 25 * 60,
+          accumulatedSeconds: 0,
         });
       }
       setNow(endedAt);
@@ -975,53 +1088,132 @@ function App() {
     };
   }, [focusEndAt]);
 
-  function startOrFinishSession() {
+  function toggleSession() {
+    const changedAt = Date.now();
     if (activeSession) {
-      finishSession();
+      if (activeSession.pausedAt !== undefined) {
+        setActiveSession({
+          ...activeSession,
+          startedAt: changedAt,
+          pausedAt: undefined,
+        });
+        setNow(changedAt);
+        return;
+      }
+
+      const segmentEndAt = activeRunEndAt(activeSession, changedAt);
+      const segmentSeconds = Math.max(
+        0,
+        Math.floor((segmentEndAt - activeSession.startedAt) / 1000),
+      );
+      if (
+        activeSession.mode !== "stopwatch" &&
+        activeSessionSeconds(activeSession, changedAt) >=
+          activeSession.durationSeconds
+      ) {
+        finishSession(true);
+        return;
+      }
+      if (
+        activeSession.phase !== "break" &&
+        segmentEndAt > activeSession.startedAt
+      ) {
+        setSessions((previous) => [
+          ...previous,
+          ...splitSession(
+            activeSession.subject,
+            activeSession.startedAt,
+            segmentEndAt,
+          ),
+        ]);
+      }
+      setActiveSession({
+        ...activeSession,
+        startedAt: changedAt,
+        accumulatedSeconds:
+          (activeSession.accumulatedSeconds ?? 0) + segmentSeconds,
+        pausedAt: changedAt,
+      });
+      setNow(changedAt);
       return;
     }
 
+    const sessionMode = mode === "pomodoro" ? "timer" : mode;
+    if (sessionMode !== mode) setMode(sessionMode);
     const durationSeconds =
-      mode === "pomodoro"
-        ? 25 * 60
-        : mode === "timer"
-          ? timerMinutes * 60
-          : 0;
+      sessionMode === "timer"
+        ? timerMinutes * 60
+        : 0;
     setActiveSession({
-      startedAt: Date.now(),
-      subject: currentSubject,
-      mode,
+      startedAt: changedAt,
+      subject: activeSubject,
+      mode: sessionMode,
       phase: "focus",
       durationSeconds,
+      accumulatedSeconds: 0,
     });
+    setNow(changedAt);
   }
 
   function changeTimerMode(nextMode: TimerMode) {
+    if (mode === nextMode && (!activeSession || activeSession.mode === nextMode)) {
+      return;
+    }
     if (activeSession) finishSession();
     setMode(nextMode);
-    setTimerMinutes(10);
+    setNow(Date.now());
   }
 
   function resetTimer() {
-    setActiveSession(null);
-    setTimerMinutes(10);
-    setNow(Date.now());
+    if (activeSession) {
+      finishSession();
+    } else {
+      setNow(Date.now());
+    }
   }
 
   function selectSubject(subject: string) {
     setActiveSubject(subject);
     if (!activeSession || activeSession.subject === subject) return;
 
-    const endedAt = Date.now();
-    const elapsed = Math.floor((endedAt - activeSession.startedAt) / 1000);
-    if (activeSession.phase !== "break" && elapsed >= 5) {
+    const changedAt = Date.now();
+    const segmentEndAt = activeRunEndAt(activeSession, changedAt);
+    const segmentSeconds = Math.max(
+      0,
+      Math.floor((segmentEndAt - activeSession.startedAt) / 1000),
+    );
+    if (
+      activeSession.mode !== "stopwatch" &&
+      activeSessionSeconds(activeSession, changedAt) >=
+        activeSession.durationSeconds
+    ) {
+      finishSession(true);
+      return;
+    }
+    if (
+      activeSession.pausedAt === undefined &&
+      activeSession.phase !== "break" &&
+      segmentEndAt > activeSession.startedAt
+    ) {
       setSessions((previous) => [
         ...previous,
-        ...splitSession(activeSession.subject, activeSession.startedAt, endedAt),
+        ...splitSession(
+          activeSession.subject,
+          activeSession.startedAt,
+          segmentEndAt,
+        ),
       ]);
     }
-    setActiveSession({ ...activeSession, subject, startedAt: endedAt });
-    setNow(endedAt);
+    setActiveSession({
+      ...activeSession,
+      subject,
+      startedAt: changedAt,
+      accumulatedSeconds:
+        (activeSession.accumulatedSeconds ?? 0) + segmentSeconds,
+      pausedAt:
+        activeSession.pausedAt === undefined ? undefined : changedAt,
+    });
+    setNow(changedAt);
   }
 
   function addTodo(text: string) {
@@ -1176,10 +1368,11 @@ function App() {
       setMode("stopwatch");
       setActiveSession({
         startedAt,
-        subject: currentSubject,
+        subject: activeSubject,
         mode: "stopwatch",
         phase: "focus",
         durationSeconds: 0,
+        accumulatedSeconds: 0,
       });
     }
 
@@ -1971,11 +2164,59 @@ function App() {
     }
   }
 
-  const backup: AppBackup = {
-    format: "de-log-react-backup",
-    version: 1,
-    createdAt: new Date().toISOString(),
-    data: {
+  const backup: AppBackup = useMemo(
+    () => ({
+      format: "de-log-react-backup",
+      version: 1,
+      createdAt: new Date().toISOString(),
+      data: {
+        studioTitle,
+        titleScale,
+        goalMinutes,
+        sessions,
+        subjects,
+        subjectColors,
+        activeSubject,
+        todosByDate,
+        memo,
+        musicPlatform,
+        youtubeId,
+        spotifyPath,
+        selectedDate,
+        calendarMonth,
+        calendarMemosByDate,
+        diaryEntries,
+        userStickers,
+        placedItems,
+        savedDecorations,
+        activeSession,
+        mode,
+        timerMinutes,
+        pomodoroCycles,
+        themeId,
+        themeColors,
+        customBgColors,
+        customAccentColors,
+        directBaseColor,
+        backgroundImageDataUrl,
+        backgroundZoom,
+        backgroundPositionX,
+        backgroundPositionY,
+        backgroundBrightness,
+        backgroundLocked,
+        fontScale,
+        cardTransparency,
+        cardRadius,
+        fontFamily,
+        plannerWidgets,
+        widgets,
+        sidebarCollapsed,
+        alarms: alarms.alarms,
+        alarmSound: alarms.selectedSound,
+        whiteNoiseVolume: whiteNoise.volume,
+      },
+    }),
+    [
       studioTitle,
       titleScale,
       goalMinutes,
@@ -2017,10 +2258,12 @@ function App() {
       plannerWidgets,
       widgets,
       sidebarCollapsed,
-      alarms: alarms.alarms,
-      alarmSound: alarms.selectedSound,
-    },
-  };
+      alarms.alarms,
+      alarms.selectedSound,
+      alarms.customSounds,
+      whiteNoise.volume,
+    ],
+  );
 
   function restoreBackup(value: unknown): string | null {
     if (!isAppBackup(value)) {
@@ -2071,10 +2314,76 @@ function App() {
     subjectStatsAutoFitEnabledRef.current = false;
     setSidebarCollapsed(data.sidebarCollapsed);
     alarms.replace(data.alarms, data.alarmSound);
+    whiteNoise.changeVolume(data.whiteNoiseVolume ?? whiteNoise.volume);
     setMainView("planner");
     setNow(Date.now());
+    setStorageError("");
+    setStorageReady(true);
+    setStorageStatus("saving");
     return null;
   }
+
+  useEffect(() => {
+    let cancelled = false;
+    readBrowserState()
+      .then((savedState) => {
+        if (cancelled) return;
+        if (savedState === null) {
+          setStorageReady(true);
+          setStorageStatus("saved");
+          return;
+        }
+
+        const restoreError = restoreBackup(savedState);
+        if (restoreError) {
+          setStorageError(restoreError);
+          setStorageStatus("error");
+          return;
+        }
+        setStorageReady(true);
+        setStorageStatus("saved");
+      })
+      .catch((loadError: unknown) => {
+        if (cancelled) return;
+        console.error("Could not load DE : LOG browser data.", loadError);
+        setStorageError(
+          loadError instanceof Error
+            ? loadError.message
+            : "브라우저에 저장된 데이터를 불러오지 못했습니다.",
+        );
+        setStorageStatus("error");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const activeSessionCheckpoint =
+    activeSession && activeSession.pausedAt === undefined
+      ? Math.floor(now / 10000)
+      : 0;
+  useEffect(() => {
+    if (!storageReady) return;
+
+    const timeoutId = window.setTimeout(() => {
+      setStorageStatus("saving");
+      setStorageError("");
+      void writeBrowserState(createPersistentBackup(backup, Date.now()))
+        .then(() => setStorageStatus("saved"))
+        .catch((saveError: unknown) => {
+          console.error("Could not save DE : LOG browser data.", saveError);
+          setStorageError(
+            saveError instanceof Error
+              ? saveError.message
+              : "브라우저에 데이터를 저장하지 못했습니다.",
+          );
+          setStorageStatus("error");
+        });
+    }, 350);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [activeSessionCheckpoint, backup, storageReady]);
 
   const themeStyle = {
     "--bg-color": themeColors.background,
@@ -2110,6 +2419,25 @@ function App() {
     | "--ui-font",
     string
   >;
+
+  if (storageStatus === "loading") {
+    return (
+      <main
+        role="status"
+        style={{
+          display: "grid",
+          minHeight: "100dvh",
+          placeItems: "center",
+          background: themeColors.background,
+          color: themeColors.text,
+          fontFamily,
+          fontWeight: 700,
+        }}
+      >
+        저장된 플래너 데이터를 불러오는 중...
+      </main>
+    );
+  }
 
   return (
     <>
@@ -2349,7 +2677,7 @@ function App() {
                 .map((widget) => (
                   <article
                     key={widget.id}
-                    className={`widget-card${widget.hero ? " hero-widget" : ""}${widget.minimized ? " minimized" : ""}${widget.id === "studyTime" ? " study-time-widget-card" : ""}${widget.id === "subjectStats" ? " subject-stats-widget-card" : ""}${widget.id === "calendar" ? " calendar-widget-card" : ""}${widget.id === "music" ? " music-widget-card" : ""}${widgetPointerActionRef.current?.id === widget.id ? " dragging-now" : ""}`}
+                    className={`widget-card${widget.hero ? " hero-widget" : ""}${widget.minimized ? " minimized" : ""}${widget.id === "studyTime" ? " study-time-widget-card" : ""}${widget.id === "focusSession" ? " focus-session-widget-card" : ""}${widget.id === "subjectStats" ? " subject-stats-widget-card" : ""}${widget.id === "calendar" ? " calendar-widget-card" : ""}${widget.id === "music" ? " music-widget-card" : ""}${widgetPointerActionRef.current?.id === widget.id ? " dragging-now" : ""}`}
                     onPointerDownCapture={() => bringWidgetToFront(widget.id)}
                     style={{
                       left: `${widget.x}px`,
@@ -2382,7 +2710,7 @@ function App() {
                       </button>
                       <span className="widget-title-group">{widget.title}</span>
                     </header>
-                    <div className={`widget-body${widget.id === "studyTime" ? " study-time-widget-body" : ""}${widget.id === "calendar" ? " calendar-widget-body" : ""}`}>
+                    <div className={`widget-body${widget.id === "studyTime" ? " study-time-widget-body" : ""}${widget.id === "focusSession" ? " focus-session-widget-body" : ""}${widget.id === "calendar" ? " calendar-widget-body" : ""}`}>
                       {widget.id === "studyTime" && (
                         <StudyTimeWidget
                           totalSeconds={todaySeconds}
@@ -2394,13 +2722,15 @@ function App() {
                         <FocusTimerWidget
                           mode={mode}
                           activeSession={activeSession}
-                          currentSubject={currentSubject}
+                          selectedSubject={activeSession ? activeSession.subject : activeSubject}
+                          subjects={subjects}
+                          subjectColors={subjectColors}
                           displaySeconds={displaySeconds}
                           timerMinutes={timerMinutes}
-                          pomodoroCycles={pomodoroCycles}
                           onModeChange={changeTimerMode}
                           onTimerMinutesChange={setTimerMinutes}
-                          onStartFinish={startOrFinishSession}
+                          onSelectSubject={selectSubject}
+                          onToggleSession={toggleSession}
                           onReset={resetTimer}
                         />
                       )}
@@ -2409,6 +2739,7 @@ function App() {
                           subjects={subjects}
                           subjectColors={subjectColors}
                           subjectTotals={subjectTotals}
+                          todaySeconds={todaySeconds}
                           currentSubject={currentSubject}
                           onSelectSubject={selectSubject}
                           onAddSubject={addSubject}
@@ -2604,7 +2935,12 @@ function App() {
                   }}
                 />
               ) : displayedPaneNotice === "계정" ? (
-                <AccountPanel backup={backup} onRestore={restoreBackup} />
+                <AccountPanel
+                  backup={createPortableBackup(backup, Date.now())}
+                  onRestore={restoreBackup}
+                  storageStatus={storageStatus}
+                  storageError={storageError}
+                />
               ) : displayedPaneNotice === "꾸미기" ? (
                 <DecorationPanel
                   userStickers={userStickers}

@@ -172,7 +172,9 @@ export function RecordsView({
                     <span className="session-time-badge">
                       {formatClock(session.startAt)} ~ {formatClock(session.endAt)}
                     </span>
-                    <strong style={{ fontSize: "0.84rem" }}>{session.subject}</strong>
+                    <strong style={{ fontSize: "0.84rem" }}>
+                      {session.subject || "일반 학습"}
+                    </strong>
                     <span style={{ fontSize: "0.78rem", color: "var(--text-sub)" }}>
                       ({formatDuration(session.seconds)})
                     </span>

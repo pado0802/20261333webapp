@@ -16,6 +16,8 @@ export type ActiveSession = {
   mode: TimerMode;
   phase: PomodoroPhase;
   durationSeconds: number;
+  accumulatedSeconds?: number;
+  pausedAt?: number;
 };
 
 export type Todo = {

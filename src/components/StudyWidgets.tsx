@@ -146,96 +146,282 @@ export function StudyTimeWidget({
 type FocusTimerWidgetProps = {
   mode: TimerMode;
   activeSession: ActiveSession | null;
-  currentSubject: string;
+  selectedSubject: string;
+  subjects: string[];
+  subjectColors: Record<string, string>;
   displaySeconds: number;
   timerMinutes: number;
-  pomodoroCycles: number;
   onModeChange: (mode: TimerMode) => void;
   onTimerMinutesChange: (minutes: number) => void;
-  onStartFinish: () => void;
+  onSelectSubject: (subject: string) => void;
+  onToggleSession: () => void;
   onReset: () => void;
 };
 
 export function FocusTimerWidget({
   mode,
   activeSession,
-  currentSubject,
+  selectedSubject,
+  subjects,
+  subjectColors,
   displaySeconds,
   timerMinutes,
-  pomodoroCycles,
   onModeChange,
   onTimerMinutesChange,
-  onStartFinish,
+  onSelectSubject,
+  onToggleSession,
   onReset,
 }: FocusTimerWidgetProps) {
+  const [subjectPickerOpen, setSubjectPickerOpen] = useState(false);
+  const [timerDraft, setTimerDraft] = useState(String(timerMinutes));
+  const timerSettingsRef = useRef<HTMLDialogElement>(null);
   const activeMode = activeSession?.mode ?? mode;
-  const phase = activeSession?.phase ?? "focus";
-  const modeLabel =
-    activeMode === "pomodoro"
-      ? `뽀모도로 ${phase === "focus" ? "집중 (25분)" : "휴식 (5분)"} · 완료 ${pomodoroCycles}회`
-      : activeMode === "timer"
-        ? `타이머 (${timerMinutes}분 설정)`
-        : "스톱워치 · 시작 누르면 공부시간 기록";
-  const modes: ReadonlyArray<[TimerMode, string]> = [
-    ["stopwatch", "스톱워치"],
-    ["timer", "타이머"],
-    ["pomodoro", "뽀모도로"],
-  ];
+  const selectedMode = activeMode === "stopwatch" ? "stopwatch" : "timer";
+  const running = activeSession !== null && activeSession.pausedAt === undefined;
+  const paused = activeSession !== null && activeSession.pausedAt !== undefined;
+  const subject = activeSession ? activeSession.subject : selectedSubject;
+  const selectedSubjectColor = subject
+    ? subjectColors[subject] ??
+      SUBJECT_COLORS[
+        Math.max(0, subjects.indexOf(subject)) % SUBJECT_COLORS.length
+      ]
+    : undefined;
+  const durationSeconds =
+    activeSession && activeSession.mode !== "stopwatch"
+      ? activeSession.durationSeconds
+      : timerMinutes * 60;
+  const remaining = Math.max(0, displaySeconds);
+  const progress =
+    selectedMode === "timer"
+      ? durationSeconds > 0
+        ? Math.min(1, Math.max(0, 1 - remaining / durationSeconds))
+        : 0
+      : (remaining % 60) / 60;
+  const ringCircumference = 2 * Math.PI * 48;
+
+  function openTimerSettings() {
+    setTimerDraft(String(timerMinutes));
+    timerSettingsRef.current?.showModal();
+  }
+
+  function saveTimerSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const minutes = Number(timerDraft);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180) return;
+    onTimerMinutesChange(minutes);
+    timerSettingsRef.current?.close();
+  }
 
   return (
-    <>
-      <div className="integrated-timer-top">
-        <div className="active-subj-pill">
-          <span className="active-subj-dot" />
-          <span>{activeSession?.subject ?? currentSubject}</span>
-        </div>
-        <div className="timer-mode-tabs" role="group" aria-label="타이머 종류">
-          {modes.map(([value, label]) => (
+    <div className="focus-timer-widget">
+      <div className="focus-timer-mode-tabs" role="group" aria-label="타이머 모드">
+        {([
+          ["timer", "타이머"],
+          ["stopwatch", "스톱워치"],
+        ] as const).map(([value, label]) => (
             <button
               key={value}
               type="button"
-              className={`t-tab${activeMode === value ? " active" : ""}`}
+              className={`focus-timer-mode-tab${selectedMode === value ? " active" : ""}`}
+              aria-pressed={selectedMode === value}
               onClick={() => onModeChange(value)}
             >
+              {value === "timer" ? (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="13" r="8" />
+                  <path d="M12 9v4l2.5 1.5M9 2h6M12 2v3M18 5l1.5 1.5" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="13" r="8" />
+                  <path d="M12 9v4l3 2M9 2h6M12 2v3" />
+                </svg>
+              )}
               {label}
             </button>
-          ))}
-        </div>
+        ))}
       </div>
-      <div className="timer-center-stage">
-        <div className="timer-digits" aria-live="polite">
-          {formatTimer(displaySeconds)}
-        </div>
-        <div className="timer-sub">{modeLabel}</div>
-      </div>
-      {activeMode === "timer" && !activeSession && (
-        <div style={{ display: "flex", gap: 5, alignItems: "center" }}>
-          <input
-            type="number"
-            className="ux-input"
-            min={1}
-            max={180}
-            value={timerMinutes}
-            onChange={(event) =>
-              onTimerMinutesChange(
-                Math.min(180, Math.max(1, Number(event.target.value) || 10)),
-              )
-            }
-            aria-label="타이머 시간(분)"
-            style={{ height: 26, fontSize: "0.72rem", width: 66, textAlign: "center" }}
+
+      <div
+        className={`focus-timer-ring${selectedMode === "stopwatch" ? " stopwatch" : ""}`}
+        role="timer"
+        aria-label={`${selectedMode === "timer" ? "남은 시간" : "측정 시간"} ${selectedMode === "timer" ? formatTimer(remaining) : formatTime(remaining)}`}
+      >
+        <svg className="focus-timer-ring-svg" viewBox="0 0 104 104" aria-hidden="true">
+          <circle className="focus-timer-ring-track" cx="52" cy="52" r="48" />
+          <circle
+            className="focus-timer-ring-progress"
+            cx="52"
+            cy="52"
+            r="48"
+            style={{
+              strokeDasharray: ringCircumference,
+              strokeDashoffset: ringCircumference * (1 - progress),
+            }}
           />
-          <span style={{ fontSize: "0.7rem", color: "var(--text-sub)" }}>분</span>
+        </svg>
+        <div className="focus-timer-ring-content">
+          <strong className="focus-timer-time" aria-live="off">
+            {selectedMode === "timer"
+              ? formatTimer(remaining)
+              : formatTime(remaining)}
+          </strong>
+          <span className="focus-timer-caption">
+            {selectedMode === "timer" ? "남은 시간" : "측정 시간"}
+          </span>
+          {selectedMode === "timer" && !activeSession && (
+            <button
+              type="button"
+              className="focus-timer-duration-edit"
+              onClick={openTimerSettings}
+              aria-label={`타이머 시간 변경, 현재 ${timerMinutes}분`}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m14 4 6 6M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" />
+              </svg>
+              {timerMinutes}분 설정
+            </button>
+          )}
+        </div>
+      </div>
+
+      {subjects.length > 0 && (
+        <div className="focus-subject-accordion">
+          <button
+            type="button"
+            className="focus-subject-trigger"
+            aria-expanded={subjectPickerOpen}
+            aria-controls="focus-subject-options"
+            onClick={() => setSubjectPickerOpen((open) => !open)}
+          >
+            {subject && (
+              <span
+                className="focus-subject-dot"
+                style={{ backgroundColor: selectedSubjectColor }}
+              />
+            )}
+            <span className="focus-subject-label">
+              {subject || "과목 선택"}
+            </span>
+            <svg
+              className={subjectPickerOpen ? "expanded" : ""}
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          {subjectPickerOpen && (
+            <div
+              id="focus-subject-options"
+              className="focus-subject-options"
+              role="listbox"
+              aria-label="공부 과목 선택"
+            >
+              <button
+                type="button"
+                className={`focus-subject-option${subject === "" ? " selected" : ""}`}
+                role="option"
+                aria-selected={subject === ""}
+                onClick={() => {
+                  onSelectSubject("");
+                  setSubjectPickerOpen(false);
+                }}
+              >
+                과목 선택 안 함
+              </button>
+              {subjects.map((name, index) => (
+                <button
+                  type="button"
+                  className={`focus-subject-option${subject === name ? " selected" : ""}`}
+                  key={name}
+                  role="option"
+                  aria-selected={subject === name}
+                  onClick={() => {
+                    onSelectSubject(name);
+                    setSubjectPickerOpen(false);
+                  }}
+                >
+                  <span
+                    className="focus-subject-dot"
+                    style={{
+                      backgroundColor:
+                        subjectColors[name] ??
+                        SUBJECT_COLORS[index % SUBJECT_COLORS.length],
+                    }}
+                  />
+                  {name}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
-      <div className="timer-actions">
-        <button className="t-btn primary-t-btn" type="button" onClick={onStartFinish}>
-          {activeSession ? "완료·저장" : "시작"}
+
+      <div className="focus-timer-actions">
+        <button
+          className="focus-timer-primary"
+          type="button"
+          onClick={onToggleSession}
+          aria-label={running ? "집중 타이머 일시정지" : paused ? "집중 타이머 이어하기" : "집중 타이머 시작"}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            {running ? (
+              <path d="M8 5h3v14H8zM15 5h3v14h-3z" />
+            ) : (
+              <path d="m8 5 11 7-11 7z" />
+            )}
+          </svg>
+          {running ? "일시정지" : paused ? "이어하기" : "시작"}
         </button>
-        <button className="t-btn" type="button" onClick={onReset}>
-          리셋
+        <button
+          className="focus-timer-reset"
+          type="button"
+          onClick={onReset}
+          aria-label="타이머 초기화 및 기록 저장"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4.5 8V4.5M4.5 8H8M5.2 8a7.5 7.5 0 1 1-1 6" />
+          </svg>
+          초기화
         </button>
       </div>
-    </>
+
+      <dialog
+        ref={timerSettingsRef}
+        className="focus-timer-settings-dialog"
+        aria-labelledby="focus-timer-settings-title"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            timerSettingsRef.current?.close();
+          }
+        }}
+      >
+        <form className="focus-timer-settings-form" onSubmit={saveTimerSettings}>
+          <h2 id="focus-timer-settings-title">타이머 시간 설정</h2>
+          <label htmlFor="focus-timer-minutes">집중 시간 (분)</label>
+          <input
+            id="focus-timer-minutes"
+            type="number"
+            min={1}
+            max={180}
+            step={1}
+            value={timerDraft}
+            onChange={(event) => setTimerDraft(event.target.value)}
+            required
+          />
+          <div className="focus-timer-settings-actions">
+            <button type="submit" className="primary">저장</button>
+            <button
+              type="button"
+              onClick={() => timerSettingsRef.current?.close()}
+            >
+              취소
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </div>
   );
 }
 
@@ -243,6 +429,7 @@ type SubjectStatsWidgetProps = {
   subjects: string[];
   subjectColors: Record<string, string>;
   subjectTotals: Map<string, number>;
+  todaySeconds: number;
   currentSubject: string;
   onSelectSubject: (subject: string) => void;
   onAddSubject: (subject: string, color: string) => void;
@@ -258,6 +445,7 @@ export function SubjectStatsWidget({
   subjects,
   subjectColors,
   subjectTotals,
+  todaySeconds,
   currentSubject,
   onSelectSubject,
   onAddSubject,
@@ -274,10 +462,12 @@ export function SubjectStatsWidget({
     seconds: Math.max(0, subjectTotals.get(subject) ?? 0),
     color: subjectColors[subject] ?? SUBJECT_COLORS[index % SUBJECT_COLORS.length],
   }));
-  const totalSeconds = Array.from(subjectTotals.values()).reduce(
-    (total, seconds) => total + Math.max(0, seconds),
+  const totalSeconds = Math.max(0, todaySeconds);
+  const listedSubjectSeconds = subjectRows.reduce(
+    (total, row) => total + row.seconds,
     0,
   );
+  const unassignedSeconds = Math.max(0, totalSeconds - listedSubjectSeconds);
   const totalMinutes = Math.floor(totalSeconds / 60);
   const totalHours = Math.floor(totalMinutes / 60);
   const remainingMinutes = String(totalMinutes % 60).padStart(2, "0");
@@ -361,27 +551,36 @@ export function SubjectStatsWidget({
             </svg>
             오늘 총 공부 시간
           </span>
-          <span className="subject-count-badge">{subjects.length}개 과목</span>
         </div>
         <div className="subject-total-value">
           <strong>{totalHours > 0 ? totalHours : "00"}</strong>
           <span>시간</span>
           <strong>{remainingMinutes}</strong>
           <span>분</span>
+          <span className="subject-count-badge">{subjects.length}개 과목</span>
         </div>
         <div className="subject-total-segments" aria-label="과목별 공부 시간 비율">
           {subjectRows.length > 0 && totalSeconds > 0 ? (
-            subjectRows
-              .filter((row) => row.seconds > 0)
-              .map((row) => (
+            <>
+              {subjectRows
+                .filter((row) => row.seconds > 0)
+                .map((row) => (
+                  <span
+                    key={row.subject}
+                    style={{
+                      width: `${(row.seconds / totalSeconds) * 100}%`,
+                      backgroundColor: row.color,
+                    }}
+                  />
+                ))}
+              {unassignedSeconds > 0 && (
                 <span
-                  key={row.subject}
-                  style={{
-                    width: `${(row.seconds / totalSeconds) * 100}%`,
-                    backgroundColor: row.color,
-                  }}
+                  className="subject-total-segment-unassigned"
+                  style={{ width: `${(unassignedSeconds / totalSeconds) * 100}%` }}
+                  title="미지정 과목 또는 삭제된 과목"
                 />
-              ))
+              )}
+            </>
           ) : (
             <span className="subject-total-segment-empty" />
           )}
@@ -582,15 +781,12 @@ export function SubjectStatsWidget({
                       ))}
                       <label
                         className={`subject-color-swatch subject-custom-swatch${SUBJECT_COLORS.some((color) => color.toLowerCase() === subjectColorDraft.toLowerCase()) ? "" : " selected"}`}
-                        style={{ backgroundColor: subjectColorDraft }}
                         title="사용자 지정 색상"
                       >
                         <span aria-hidden="true">
-                          {SUBJECT_COLORS.some(
-                            (color) => color.toLowerCase() === subjectColorDraft.toLowerCase(),
-                          )
-                            ? "+"
-                            : "✓"}
+                          <svg viewBox="0 0 24 24">
+                            <path d="m14.5 4.5 5 5M17 3l4 4-2 2-4-4 2-2ZM14 5l5 5-9 9H5v-5l9-9Z" />
+                          </svg>
                         </span>
                         <input
                           type="color"

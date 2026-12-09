@@ -3,9 +3,16 @@ import { useState, type ChangeEvent } from "react";
 type AccountPanelProps = {
   backup: unknown;
   onRestore: (backup: unknown) => string | null;
+  storageStatus: "loading" | "saving" | "saved" | "error";
+  storageError: string;
 };
 
-export function AccountPanel({ backup, onRestore }: AccountPanelProps) {
+export function AccountPanel({
+  backup,
+  onRestore,
+  storageStatus,
+  storageError,
+}: AccountPanelProps) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -51,18 +58,34 @@ export function AccountPanel({ backup, onRestore }: AccountPanelProps) {
     <div className="drawer-pane active">
       <div className="ux-card">
         <div className="ux-card-head">
-          <span className="ux-card-title">계정 상태</span>
-          <span className="ux-card-badge">브라우저 내 데이터</span>
+          <span className="ux-card-title">이 브라우저에 자동 저장</span>
+          <span className="ux-card-badge">
+            {storageStatus === "loading"
+              ? "불러오는 중"
+              : storageStatus === "saving"
+                ? "저장 중"
+                : storageStatus === "error"
+                  ? "저장 오류"
+                  : "저장 완료"}
+          </span>
         </div>
         <p style={{ fontSize: 13, color: "#5d6475", lineHeight: 1.45 }}>
-          현재 앱은 서버 계정 동기화를 사용하지 않습니다. 기기를 옮기거나 데이터를 보관하려면 JSON 백업을 저장해 주세요.
+          정적 웹사이트라 서버 동기화 없이, 사진·스티커·배경 이미지와 일기·캘린더·공부 기록 및 설정을 이 브라우저 저장소에 자동 저장합니다. 같은 기기에서도 다른 브라우저나 시크릿 모드, 사이트 주소가 바뀐 경우에는 공유되지 않으니 브라우저 데이터를 지우기 전 백업 파일을 저장해 주세요.
         </p>
+        {storageError && (
+          <p role="alert" className="panel-sub-desc">
+            자동 저장을 사용할 수 없습니다: {storageError}
+          </p>
+        )}
       </div>
 
       <div className="ux-card">
         <div className="ux-card-head">
-          <span className="ux-card-title">JSON 데이터 백업 및 복원</span>
+          <span className="ux-card-title">전체 데이터 백업 및 복원</span>
         </div>
+        <p className="panel-sub-desc">
+          과목, 공부 기록, 할 일, 꾸미기와 사진, 일기, 캘린더, 테마, 위젯 배치와 알람 설정이 포함됩니다. 사용자 지정 알람음 오디오 파일은 포함되지 않습니다.
+        </p>
         <div className="seg-group-2">
           <button type="button" className="ux-action-btn" onClick={exportBackup}>
             백업 파일 저장 (.json)
