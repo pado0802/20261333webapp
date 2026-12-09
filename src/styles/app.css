@@ -572,6 +572,7 @@
       background-color: currentColor;
       mask: url("../assets/planner-sidebar-mask.png") center / auto 17.5px no-repeat;
       -webkit-mask: url("../assets/planner-sidebar-mask.png") center / auto 17.5px no-repeat;
+      transform: translateY(-0.75px);
     }
     .diary-sidebar-svg {
       display: block;
