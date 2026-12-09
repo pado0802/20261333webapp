@@ -1872,14 +1872,12 @@ function App() {
                 viewBox="0 0 24 24"
                 aria-hidden="true"
               >
-                <path d="M14.5 4H17a2 2 0 0 1 2 2v3.5" />
-                <path d="M8 4.5V4a2 2 0 0 1 4 0v.5" />
-                <path d="M7.5 4.5h5v2h-5z" />
-                <path d="M13 20H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2H7" />
-                <path d="m6.8 10.5 1.3 1.3 2.4-2.5m1.7 2h2" />
-                <path d="m6.8 15 1.3 1.3 2.4-2.5m1.7 2H15" />
-                <circle cx="18" cy="17" r="4" />
-                <path d="M18 14.8v2.4l1.5 1" />
+                <path d="M7 6H5.8a1.3 1.3 0 0 0-1.3 1.3v11.1a1.3 1.3 0 0 0 1.3 1.3h6.9V7.3A1.3 1.3 0 0 0 11.4 6H11" />
+                <path d="M7.5 6V5.1a1.4 1.4 0 0 1 1.4-1.4h.3a1.4 1.4 0 0 1 1.4 1.4V6z" />
+                <path d="m6.5 10.8 1.2 1.2 2.1-2.3" />
+                <path d="M6.6 15.5h3.7" />
+                <circle cx="18.8" cy="17.7" r="3.6" />
+                <path d="M18.8 15.7v2.1l1.3.9" />
               </svg>
               <span className="nav-label">플래너</span>
             </button>
