@@ -612,9 +612,17 @@ export function SettingsPanel({
                           className={`font-item${font.family === fontFamily ? " selected" : ""}`}
                           onClick={() => onFontFamilyChange(font.family)}
                         >
-                          <span>{font.name}</span>
-                          <span style={{ fontSize: 12.5, opacity: 0.65 }}>
-                            가나다 Aa
+                          <span style={{ fontFamily: font.family }}>
+                            {font.name}
+                          </span>
+                          <span
+                            style={{
+                              fontFamily: font.family,
+                              fontSize: 12.5,
+                              opacity: 0.65,
+                            }}
+                          >
+                            가나다 ABC
                           </span>
                         </button>
                       ))}

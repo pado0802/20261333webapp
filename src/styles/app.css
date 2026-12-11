@@ -5368,6 +5368,32 @@
       font-size: 16.5px;
       transform: scale(1.04);
     }
+    .alarm-direct-time-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 40px;
+      padding: 6px 8px 6px 10px;
+      border: 1px solid rgba(17, 19, 24, 0.1);
+      border-radius: 10px;
+      background: #ffffff;
+      color: #4b5563;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+    .alarm-direct-time-input {
+      width: 118px;
+      height: 34px;
+      border: 1px solid rgba(17, 19, 24, 0.14);
+      border-radius: 8px;
+      background: rgba(17, 19, 24, 0.03);
+      color: #111318;
+      padding: 0 8px;
+      font-size: 14px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
     .alarm-sound-reveal-box {
       display: none;
       flex-direction: column;

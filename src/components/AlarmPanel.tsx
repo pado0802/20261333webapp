@@ -203,6 +203,21 @@ export function AlarmPanel({
         </button>
 
         <div className={`alarm-wheel-popover${timePickerOpen ? " open" : ""}`}>
+          <label className="alarm-direct-time-row">
+            <span>직접 시간 입력</span>
+            <input
+              type="time"
+              className="alarm-direct-time-input"
+              value={time}
+              onChange={(event) => {
+                const nextTime = event.currentTarget.value;
+                if (/^([01]\d|2[0-3]):[0-5]\d$/.test(nextTime)) {
+                  setWheel(wheelFromTime(nextTime));
+                }
+              }}
+              aria-label="알람 시간 직접 입력"
+            />
+          </label>
           <div className="wheel-picker-columns">
             <div className="wheel-highlight-bar" />
             {([
