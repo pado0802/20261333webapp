@@ -2878,14 +2878,31 @@
     }
     .today-goal-input {
       width: 100%;
+      min-width: 0;
       min-height: 44px;
-      padding: 0 12px;
+      padding: 0 54px 0 12px;
       border: 1px solid var(--border-subtle);
       border-radius: 8px;
       background: rgba(var(--card-rgb), 0.9);
       color: var(--text-main);
       font-size: max(16px, calc(0.9rem * var(--font-scale)));
       font-weight: 700;
+    }
+    .today-goal-input-shell,
+    .focus-timer-input-shell {
+      position: relative;
+      width: 100%;
+    }
+    .today-goal-input-unit,
+    .focus-timer-input-unit {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-sub);
+      font-size: 0.9rem;
+      font-weight: 800;
+      pointer-events: none;
     }
     .today-goal-edit-dialog {
       width: min(360px, calc(100vw - 32px));
@@ -3189,15 +3206,17 @@
       align-items: center;
       justify-content: center;
       gap: 3px;
-      min-height: 17px;
-      padding: 0 3px;
-      border: 0;
-      border-radius: 5px;
-      background: transparent;
+      min-height: 24px;
+      padding: 3px 7px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      background: rgba(var(--card-rgb), 0.86);
       color: var(--text-sub);
       font: inherit;
-      font-size: calc(0.57rem * var(--font-scale));
+      font-size: calc(0.58rem * var(--font-scale));
       cursor: pointer;
+      position: relative;
+      z-index: 5;
     }
     .focus-timer-duration-edit:hover {
       color: var(--accent-color);
@@ -3358,14 +3377,16 @@
       stroke-linejoin: round;
     }
     .focus-timer-settings-dialog {
-      width: min(340px, calc(100vw - 32px));
+      width: min(380px, calc(100vw - 32px));
+      max-width: calc(100vw - 32px);
+      margin: auto;
       padding: 0;
       overflow: hidden;
       border: 1px solid var(--border-subtle);
       border-radius: 18px;
       background: rgba(var(--card-rgb), 0.98);
       color: var(--text-main);
-      box-shadow: 0 24px 70px rgba(15, 23, 42, 0.24);
+      box-shadow: 0 22px 64px rgba(15, 23, 42, 0.22);
     }
     .focus-timer-settings-dialog::backdrop {
       background: rgba(15, 23, 42, 0.38);
@@ -3379,36 +3400,60 @@
     }
     .focus-timer-settings-form h2 {
       margin: 0 0 4px;
-      font-size: 1.05rem;
+      font-size: 1.08rem;
+      font-weight: 850;
+      letter-spacing: -0.02em;
     }
     .focus-timer-settings-form label {
       color: var(--text-sub);
       font-size: 0.82rem;
       font-weight: 700;
     }
+    .focus-timer-input-shell {
+      position: relative;
+      width: 100%;
+    }
     .focus-timer-settings-form input {
       width: 100%;
-      min-height: 42px;
-      padding: 0 12px;
-      border: 1px solid var(--border-subtle);
-      border-radius: 10px;
-      background: rgba(var(--card-rgb), 0.84);
+      min-height: 48px;
+      padding: 0 54px 0 14px;
+      border: 1.5px solid var(--border-subtle);
+      border-radius: 12px;
+      background: rgba(var(--card-rgb), 0.92);
       color: var(--text-main);
       font: inherit;
-      font-size: 1rem;
+      font-size: 1.12rem;
+      font-weight: 800;
+      outline: none;
+      box-sizing: border-box;
+    }
+    .focus-timer-settings-form input:focus {
+      border-color: var(--accent-color);
+      box-shadow: 0 0 0 3px
+        color-mix(in srgb, var(--accent-color) 14%, transparent);
+    }
+    .focus-timer-input-unit {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-sub);
+      font-size: 0.9rem;
+      font-weight: 800;
+      pointer-events: none;
     }
     .focus-timer-settings-actions {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
-      margin-top: 4px;
+      margin-top: 6px;
     }
     .focus-timer-settings-actions button {
-      min-height: 34px;
-      padding: 0 14px;
+      min-height: 40px;
+      padding: 0 16px;
       border: 1px solid var(--border-subtle);
-      border-radius: 9px;
-      background: transparent;
+      border-radius: 10px;
+      background: rgba(var(--card-rgb), 0.88);
       color: var(--text-main);
       font: inherit;
       font-size: 0.8rem;
@@ -3506,6 +3551,39 @@
     .todo-input-row {
       display: flex;
       gap: 5px;
+    }
+    .todo-add-btn,
+    .mini-calendar-nav-btn,
+    .music-play-btn,
+    .notion-nav-pill button {
+      border: 1px solid var(--border-subtle);
+      background: rgba(var(--card-rgb), 0.88);
+      color: var(--text-main);
+      box-shadow: none;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+    .todo-add-btn {
+      flex: 0 0 42px;
+      width: 42px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .todo-add-btn:hover,
+    .mini-calendar-nav-btn:hover,
+    .music-play-btn:hover {
+      border-color: color-mix(in srgb, var(--accent-color) 45%, var(--border-subtle));
+      background: var(--accent-soft);
+      color: var(--accent-color);
+    }
+    .todo-add-btn:active,
+    .mini-calendar-nav-btn:active,
+    .music-play-btn:active {
+      transform: scale(0.96);
     }
     .todo-list {
       display: flex;
@@ -3649,8 +3727,21 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 6px;
       font-size: calc(0.78rem * var(--font-scale));
       font-weight: 800;
+    }
+    .mini-calendar-nav-btn {
+      flex: 0 0 26px;
+      width: 26px;
+      height: 22px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border-radius: 7px;
+      font-size: 1rem;
+      line-height: 1;
+      cursor: pointer;
     }
     .cal-grid {
       display: grid;
@@ -3787,6 +3878,8 @@
       display: grid;
       place-items: center;
       padding: 0;
+      border-radius: 8px;
+      cursor: pointer;
     }
     .music-play-btn svg {
       width: 15px;
@@ -4961,9 +5054,9 @@
         min-height: 25px;
         flex: 0 0 58px;
         margin: 0;
-        border-top: 0;
+        border: 0;
         border-left: 1px solid var(--border-subtle);
-        font-size: calc(0.52rem * var(--font-scale));
+        font-size: calc(0.55rem * var(--font-scale));
       }
       .widget-card .widget-header {
         min-height: 30px;
@@ -5455,16 +5548,21 @@
     .notion-nav-pill {
       display: inline-flex;
       align-items: center;
+      gap: 3px;
+      padding: 3px;
       border: 1px solid var(--border-subtle);
-      border-radius: 8px;
+      border-radius: 10px;
       overflow: hidden;
       background: rgba(var(--card-rgb), 0.7);
     }
     .notion-nav-pill button {
-      border: none;
+      min-width: 34px;
+      height: 28px;
+      border: 1px solid transparent;
       background: transparent;
       color: var(--text-main);
-      padding: 5px 10px;
+      padding: 0 9px;
+      border-radius: 7px;
       font-size: 0.8rem;
       font-weight: 700;
       cursor: pointer;
@@ -5472,9 +5570,10 @@
     }
     .notion-nav-pill button:hover {
       background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent-color) 28%, var(--border-subtle));
     }
     .notion-nav-pill button + button {
-      border-left: 1px solid var(--border-subtle);
+      border-left: 1px solid transparent;
     }
     .notion-dow-header {
       display: grid;

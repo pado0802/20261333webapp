@@ -72,9 +72,9 @@ export function MiniCalendarWidget({
   return (
     <>
       <div className="cal-head">
-        <button type="button" className="t-btn" style={{ flex: "0 0 26px", height: 22 }} onClick={() => shiftMonth(-1)} aria-label="이전 달">‹</button>
+        <button type="button" className="mini-calendar-nav-btn" onClick={() => shiftMonth(-1)} aria-label="이전 달">‹</button>
         <span>{year}년 {monthNumber}월</span>
-        <button type="button" className="t-btn" style={{ flex: "0 0 26px", height: 22 }} onClick={() => shiftMonth(1)} aria-label="다음 달">›</button>
+        <button type="button" className="mini-calendar-nav-btn" onClick={() => shiftMonth(1)} aria-label="다음 달">›</button>
       </div>
       <div className="cal-grid">
         {WEEKDAYS.map((day) => <div className="cal-dow" key={day}>{day}</div>)}

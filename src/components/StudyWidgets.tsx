@@ -43,10 +43,14 @@ export function StudyTimeWidget({
 
   function openGoalEditor() {
     setGoalInput(String(goalMinutes));
-    goalDialogRef.current?.showModal();
-    const input = goalInputRef.current;
-    input?.focus();
-    window.requestAnimationFrame(() => input?.select());
+    const dialog = goalDialogRef.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    window.requestAnimationFrame(() => {
+      const input = goalInputRef.current;
+      input?.focus();
+      input?.select();
+    });
   }
 
   return (
@@ -105,26 +109,29 @@ export function StudyTimeWidget({
           <label className="today-goal-dialog-label" htmlFor="today-goal-minutes">
             목표 공부 시간 (분)
           </label>
-          <input
-            ref={goalInputRef}
-            id="today-goal-minutes"
-            type="number"
-            className="today-goal-input"
-            min={0}
-            max={1440}
-            step={1}
-            inputMode="numeric"
-            enterKeyHint="done"
-            value={goalInput}
-            onChange={(event) => setGoalInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                goalDialogRef.current?.close();
-              }
-            }}
-            required
-          />
+          <div className="today-goal-input-shell">
+            <input
+              ref={goalInputRef}
+              id="today-goal-minutes"
+              type="number"
+              className="today-goal-input"
+              min={0}
+              max={1440}
+              step={1}
+              inputMode="numeric"
+              enterKeyHint="done"
+              value={goalInput}
+              onChange={(event) => setGoalInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  goalDialogRef.current?.close();
+                }
+              }}
+              required
+            />
+            <span className="today-goal-input-unit" aria-hidden="true">분</span>
+          </div>
           <div className="today-goal-edit-actions">
             <button type="submit" className="today-goal-dialog-button primary">
               저장
@@ -175,6 +182,7 @@ export function FocusTimerWidget({
   const [subjectPickerOpen, setSubjectPickerOpen] = useState(false);
   const [timerDraft, setTimerDraft] = useState(String(timerMinutes));
   const timerSettingsRef = useRef<HTMLDialogElement>(null);
+  const timerInputRef = useRef<HTMLInputElement>(null);
   const activeMode = activeSession?.mode ?? mode;
   const selectedMode = activeMode === "stopwatch" ? "stopwatch" : "timer";
   const running = activeSession !== null && activeSession.pausedAt === undefined;
@@ -201,7 +209,21 @@ export function FocusTimerWidget({
 
   function openTimerSettings() {
     setTimerDraft(String(timerMinutes));
-    timerSettingsRef.current?.showModal();
+    const dialog = timerSettingsRef.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    window.requestAnimationFrame(() => {
+      timerInputRef.current?.focus();
+      timerInputRef.current?.select();
+    });
+  }
+
+  function handleTimerPrimaryAction() {
+    if (!activeSession && selectedMode === "timer") {
+      openTimerSettings();
+      return;
+    }
+    onToggleSession();
   }
 
   function saveTimerSettings(event: FormEvent<HTMLFormElement>) {
@@ -261,15 +283,15 @@ export function FocusTimerWidget({
           />
         </svg>
         <div className="focus-timer-ring-content">
+          {selectedMode === "timer" ? (
+            <span className="focus-timer-caption">남은 시간</span>
+          ) : null}
           <strong className="focus-timer-time" aria-live="off">
             {selectedMode === "timer"
               ? formatTimer(remaining)
               : formatTime(remaining)}
           </strong>
-          <span className="focus-timer-caption">
-            {selectedMode === "timer" ? "남은 시간" : "측정 시간"}
-          </span>
-          {selectedMode === "timer" && !activeSession && (
+          {selectedMode === "timer" && (
             <button
               type="button"
               className="focus-timer-duration-edit"
@@ -362,7 +384,7 @@ export function FocusTimerWidget({
         <button
           className="focus-timer-primary"
           type="button"
-          onClick={onToggleSession}
+          onClick={handleTimerPrimaryAction}
           aria-label={running ? "집중 타이머 일시정지" : paused ? "집중 타이머 이어하기" : "집중 타이머 시작"}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -372,7 +394,7 @@ export function FocusTimerWidget({
               <path d="m8 5 11 7-11 7z" />
             )}
           </svg>
-          {running ? "일시정지" : paused ? "이어하기" : "시작"}
+          {running ? "일시정지" : paused ? "이어하기" : "시작하기"}
         </button>
         <button
           className="focus-timer-reset"
@@ -399,17 +421,29 @@ export function FocusTimerWidget({
       >
         <form className="focus-timer-settings-form" onSubmit={saveTimerSettings}>
           <h2 id="focus-timer-settings-title">타이머 시간 설정</h2>
-          <label htmlFor="focus-timer-minutes">집중 시간 (분)</label>
-          <input
-            id="focus-timer-minutes"
-            type="number"
-            min={1}
-            max={180}
-            step={1}
-            value={timerDraft}
-            onChange={(event) => setTimerDraft(event.target.value)}
-            required
-          />
+          <label htmlFor="focus-timer-minutes">집중 시간</label>
+          <div className="focus-timer-input-shell">
+            <input
+              ref={timerInputRef}
+              id="focus-timer-minutes"
+              type="number"
+              inputMode="numeric"
+              enterKeyHint="done"
+              min={1}
+              max={180}
+              step={1}
+              value={timerDraft}
+              onChange={(event) => setTimerDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  timerSettingsRef.current?.close();
+                }
+              }}
+              required
+            />
+            <span className="focus-timer-input-unit" aria-hidden="true">분</span>
+          </div>
           <div className="focus-timer-settings-actions">
             <button type="submit" className="primary">저장</button>
             <button
@@ -867,7 +901,7 @@ export function TodoWidget({ todos, onAdd, onToggle, onDelete }: TodoWidgetProps
           aria-label="할 일 추가"
           style={{ height: 28, fontSize: "0.76rem" }}
         />
-        <button type="submit" className="t-btn" style={{ flex: "0 0 42px", height: 28 }}>
+        <button type="submit" className="todo-add-btn" aria-label="할 일 추가">
           +
         </button>
       </form>
