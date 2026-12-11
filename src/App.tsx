@@ -801,6 +801,7 @@ function App() {
     "loading" | "saving" | "saved" | "error"
   >("loading");
   const [storageError, setStorageError] = useState("");
+  const appReady = storageStatus !== "loading";
 
   useEffect(() => {
     if (paneNotice !== null) {
@@ -816,6 +817,7 @@ function App() {
   }, [paneNotice, displayedPaneNotice]);
 
   useEffect(() => {
+    if (!appReady) return;
     const stage = workspaceStageRef.current;
     if (!stage) return;
 
@@ -854,7 +856,7 @@ function App() {
       observer.disconnect();
       window.removeEventListener("resize", measureViewport);
     };
-  }, []);
+  }, [appReady]);
 
   const hasSelectedPlacedItem = placedItems.some((item) => !item.locked);
   useEffect(() => {
