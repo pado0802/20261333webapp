@@ -39,7 +39,7 @@ type CalendarViewProps = {
   onOpenRecords: (date: string) => void;
 };
 
-const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const SCHEDULE_COLORS = [
   ["#FFE4E6", "#F43F5E", "코랄"],
   ["#FFEDD5", "#F97316", "주황"],

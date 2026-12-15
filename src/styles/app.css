@@ -5647,13 +5647,13 @@
       font-size: 0.74rem;
       font-weight: 700;
       color: var(--text-sub);
-      text-align: left;
+      text-align: center;
     }
     .notion-dow-cell:first-child {
-      color: #e11d48;
+      color: var(--text-sub);
     }
     .notion-dow-cell:last-child {
-      color: #2563eb;
+      color: var(--text-sub);
     }
     .notion-grid-body {
       display: grid;
@@ -5685,7 +5685,7 @@
     .notion-day-header {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-end;
       gap: 4px;
       margin-bottom: 2px;
       min-width: 0;
@@ -5711,11 +5711,16 @@
       border-radius: 999px;
     }
     .notion-day-cell.today-cell {
-      background: color-mix(in srgb, var(--accent-color) 7%, rgba(var(--card-rgb), 0.96));
+      background: rgba(var(--card-rgb), 0.88);
     }
     .notion-day-cell.today-cell .notion-day-num {
-      color: var(--accent-color);
-      font-weight: 800;
+      width: 24px !important;
+      height: 24px !important;
+      border-radius: 9999px;
+      background: #ef4444;
+      color: #ffffff;
+      font-size: 0.75rem;
+      font-weight: 700;
     }
     .notion-day-cell.holiday-cell:not(.today-cell) .notion-day-num {
       color: #eb5757;
@@ -5805,6 +5810,7 @@
       pointer-events: none;
     }
     .notion-outside-date {
+      align-self: flex-end;
       color: #9CA3AF;
       font-size: 0.78rem;
       font-weight: 700;
@@ -5814,6 +5820,9 @@
       min-width: 0;
     }
     .notion-cell-add {
+      position: absolute;
+      top: 8px;
+      left: 12px;
       width: 20px;
       height: 20px;
       margin-left: auto;
