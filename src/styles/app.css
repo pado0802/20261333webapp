@@ -5536,7 +5536,37 @@
       padding: 10px 16px;
       border-bottom: 1px solid var(--border-subtle);
       gap: 10px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+    }
+    .notion-cal-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      min-width: 0;
+    }
+    .notion-nav-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .notion-nav-ghost button {
+      min-width: 34px;
+      height: 30px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-main);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .notion-nav-ghost button:hover {
+      background: #f3f4f6;
+    }
+    .notion-record-button {
+      height: 30px !important;
+      white-space: nowrap;
     }
     .notion-cal-title-group {
       display: flex;
@@ -5717,7 +5747,7 @@
     #view-calendar .notion-cal-shell {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto minmax(0, 1fr) minmax(min(120px, 30vh), 30vh);
+      grid-template-rows: auto auto minmax(0, 1fr);
       flex: 1 1 0;
       width: min(1240px, 100%);
       min-width: 0;
@@ -5748,6 +5778,189 @@
     #view-calendar .notion-day-header {
       min-width: 0;
     }
+    .notion-cell-add {
+      width: 20px;
+      height: 20px;
+      margin-left: auto;
+      flex: 0 0 20px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-sub);
+      opacity: 0;
+      cursor: pointer;
+      transition: opacity 0.12s ease, background 0.12s ease;
+    }
+    .notion-day-cell:hover .notion-cell-add,
+    .notion-day-cell.selected-cell .notion-cell-add,
+    .notion-cell-add:focus-visible {
+      opacity: 1;
+    }
+    .notion-cell-add:hover {
+      background: var(--accent-soft);
+      color: var(--text-main);
+    }
+    .notion-schedule-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .notion-schedule-bar {
+      width: 100%;
+      min-width: 0;
+      min-height: 24px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 5px;
+      border: 0;
+      border-left: 3px solid;
+      border-radius: 5px;
+      font: inherit;
+      font-size: clamp(0.58rem, 0.65vw, 0.72rem);
+      font-weight: 750;
+      text-align: left;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .notion-schedule-bar.period-continue {
+      border-left-width: 0;
+      border-radius: 0;
+    }
+    .notion-schedule-bar.period-start {
+      border-radius: 5px 2px 2px 5px;
+    }
+    .notion-schedule-bar.period-end {
+      border-radius: 2px 5px 5px 2px;
+    }
+    .notion-schedule-bar.completed .schedule-text {
+      text-decoration: line-through;
+      opacity: 0.55;
+    }
+    .schedule-check {
+      width: 12px;
+      height: 12px;
+      flex: 0 0 12px;
+      display: grid;
+      place-items: center;
+      border: 1px solid currentColor;
+      border-radius: 3px;
+      line-height: 1;
+      font-size: 0.58rem;
+    }
+    .schedule-text {
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .schedule-delete {
+      display: none;
+      width: 14px;
+      height: 14px;
+      flex: 0 0 14px;
+      place-items: center;
+      border-radius: 4px;
+      line-height: 1;
+    }
+    .notion-schedule-bar:hover .schedule-delete,
+    .notion-schedule-bar:focus-within .schedule-delete {
+      display: grid;
+    }
+    .schedule-delete:hover {
+      background: rgba(255, 255, 255, 0.72);
+    }
+    .notion-inline-composer {
+      position: relative;
+      z-index: 4;
+      display: grid;
+      gap: 4px;
+      margin-top: 2px;
+      padding: 5px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      background: rgba(var(--card-rgb), 0.98);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+    }
+    .notion-schedule-input {
+      min-width: 0;
+      width: 100%;
+      height: 26px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 5px;
+      background: rgba(var(--card-rgb), 0.92);
+      color: var(--text-main);
+      font: inherit;
+      font-size: 0.68rem;
+      padding: 3px 6px;
+    }
+    .notion-schedule-range {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 3px;
+      font-size: 0.58rem;
+    }
+    .notion-schedule-range input {
+      min-width: 0;
+      width: 100%;
+      height: 24px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-main);
+      font: inherit;
+      font-size: 0.58rem;
+    }
+    .notion-color-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+    }
+    .notion-color-picker {
+      position: relative;
+    }
+    .notion-color-dot,
+    .notion-color-option {
+      width: 18px;
+      height: 18px;
+      border: 2px solid;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+    .notion-color-dot {
+      display: block;
+    }
+    .notion-color-menu {
+      position: absolute;
+      z-index: 10;
+      left: 0;
+      bottom: 24px;
+      display: flex;
+      gap: 5px;
+      padding: 6px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      background: rgba(var(--card-rgb), 0.98);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+    }
+    .notion-schedule-save {
+      height: 24px;
+      border: 0;
+      border-radius: 5px;
+      background: var(--accent-color);
+      color: var(--accent-contrast);
+      padding: 0 8px;
+      font: inherit;
+      font-size: 0.62rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
     #view-calendar .notion-day-num.month-day-num {
       width: auto;
       min-width: 26px;
@@ -5776,7 +5989,7 @@
     }
     @media (max-height: 760px) {
       #view-calendar .notion-cal-shell {
-        grid-template-rows: auto auto minmax(0, 1fr) minmax(min(108px, 27vh), 27vh);
+        grid-template-rows: auto auto minmax(0, 1fr);
       }
       #view-calendar .notion-dow-cell {
         padding: 5px 4px;
@@ -5797,11 +6010,10 @@
     @media (max-width: 600px) {
       #view-calendar .notion-cal-topbar {
         padding: 8px 10px;
+        align-items: flex-start;
       }
-      #view-calendar .notion-cal-title-group,
-      #view-calendar .notion-cal-topbar > div:last-child {
-        width: 100%;
-        justify-content: space-between;
+      #view-calendar .notion-cal-actions {
+        margin-left: auto;
       }
       #view-calendar .notion-cal-month {
         font-size: 1.05rem;
@@ -5824,10 +6036,26 @@
         flex: 1 1 140px;
         min-width: 0;
       }
+      .notion-schedule-bar {
+        min-height: 20px;
+        padding: 2px 3px;
+        font-size: 0.56rem;
+      }
+      .schedule-check {
+        display: none;
+      }
+      .notion-record-button {
+        max-width: 82px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .notion-color-menu {
+        left: -24px;
+      }
     }
     @media (max-height: 600px) {
       #view-calendar .notion-cal-shell {
-        grid-template-rows: auto auto minmax(0, 1fr) minmax(min(88px, 18vh), 18vh);
+        grid-template-rows: auto auto minmax(0, 1fr);
       }
       #view-calendar .notion-day-cell {
         padding: 2px;

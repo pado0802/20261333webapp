@@ -232,10 +232,38 @@ function isCalendarMemoRecord(
             isRecord(item) &&
             typeof item.id === "string" &&
             typeof item.text === "string" &&
-            typeof item.color === "string" &&
-            typeof item.highlight === "string",
+            (!("color" in item) || typeof item.color === "string") &&
+            (!("highlight" in item) || typeof item.highlight === "string") &&
+            (!("startDate" in item) || typeof item.startDate === "string") &&
+            (!("endDate" in item) || typeof item.endDate === "string") &&
+            (!("date" in item) || typeof item.date === "string") &&
+            (!("completed" in item) || typeof item.completed === "boolean") &&
+            (!("accentColor" in item) || typeof item.accentColor === "string"),
         ),
     )
+  );
+}
+
+function normalizeCalendarMemoRecord(
+  value: Record<string, CalendarMemo[]>,
+): Record<string, CalendarMemo[]> {
+  return Object.fromEntries(
+    Object.entries(value).map(([date, items]) => [
+      date,
+      items.map((item) => ({
+        ...item,
+        startDate: item.startDate ?? item.date ?? date,
+        endDate: item.endDate ?? item.date ?? date,
+        completed: item.completed ?? false,
+        color:
+          item.color && item.color !== "#111318"
+            ? item.color
+            : item.highlight && item.highlight !== "transparent"
+              ? item.highlight
+              : "#FFE4E6",
+        accentColor: item.accentColor ?? "#F43F5E",
+      })),
+    ]),
   );
 }
 
@@ -1338,11 +1366,50 @@ function App() {
     }));
   }
 
-  function clearCalendarMemos(date: string) {
+  function addCalendarSchedule(item: {
+    id: string;
+    startDate: string;
+    endDate: string;
+    text: string;
+    completed: boolean;
+    color: string;
+    accentColor: string;
+  }) {
     setCalendarMemosByDate((previous) => ({
       ...previous,
-      [date]: [],
+      [item.startDate]: [
+        ...(previous[item.startDate] ?? []).filter(
+          (memo) => memo.id !== item.id,
+        ),
+        item,
+      ],
     }));
+  }
+
+  function deleteCalendarSchedule(id: string) {
+    setCalendarMemosByDate((previous) =>
+      Object.fromEntries(
+        Object.entries(previous).map(([date, items]) => [
+          date,
+          items.filter((item) => item.id !== id),
+        ]),
+      ),
+    );
+  }
+
+  function toggleCalendarSchedule(id: string) {
+    setCalendarMemosByDate((previous) =>
+      Object.fromEntries(
+        Object.entries(previous).map(([date, items]) => [
+          date,
+          items.map((item) =>
+            item.id === id
+              ? { ...item, completed: !(item.completed ?? false) }
+              : item,
+          ),
+        ]),
+      ),
+    );
   }
 
   function saveStudySession(
@@ -2287,7 +2354,9 @@ function App() {
     setSpotifyPath(data.spotifyPath);
     setSelectedDate(data.selectedDate);
     setCalendarMonth(data.calendarMonth);
-    setCalendarMemosByDate(data.calendarMemosByDate);
+    setCalendarMemosByDate(
+      normalizeCalendarMemoRecord(data.calendarMemosByDate),
+    );
     setDiaryEntries(data.diaryEntries);
     setUserStickers(data.userStickers);
     setPlacedItems(normalizePlacedItems(data.placedItems));
@@ -2810,14 +2879,13 @@ function App() {
                 memosByDate={calendarMemosByDate}
                 onSelectDate={selectDate}
                 onChangeMonth={setCalendarMonth}
-                onAddMemo={addCalendarMemo}
-                onDeleteMemo={deleteCalendarMemo}
-                onClearMemos={clearCalendarMemos}
+                onAddSchedule={addCalendarSchedule}
+                onDeleteSchedule={deleteCalendarSchedule}
+                onToggleSchedule={toggleCalendarSchedule}
                 onOpenRecords={(date) => {
                   selectDate(date);
                   setMainView("records");
                 }}
-                onBackToPlanner={() => setMainView("planner")}
               />
             </div>
           </section>

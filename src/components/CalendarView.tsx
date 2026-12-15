@@ -1,11 +1,26 @@
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useKoreanHolidays } from "../hooks/useKoreanHolidays";
 
 export type CalendarMemo = {
   id: string;
+  startDate?: string;
+  endDate?: string;
+  date?: string;
   text: string;
+  completed?: boolean;
+  color?: string;
+  accentColor?: string;
+  highlight?: string;
+};
+
+export type ScheduleItem = {
+  id: string;
+  startDate: string;
+  endDate: string;
+  text: string;
+  completed: boolean;
   color: string;
-  highlight: string;
+  accentColor: string;
 };
 
 type CalendarViewProps = {
@@ -16,32 +31,20 @@ type CalendarViewProps = {
   memosByDate: Record<string, CalendarMemo[]>;
   onSelectDate: (date: string) => void;
   onChangeMonth: (month: string) => void;
-  onAddMemo: (
-    date: string,
-    text: string,
-    color?: string,
-    highlight?: string,
-  ) => void;
-  onDeleteMemo: (date: string, id: string) => void;
-  onClearMemos: (date: string) => void;
+  onAddSchedule: (item: ScheduleItem) => void;
+  onDeleteSchedule: (id: string) => void;
+  onToggleSchedule: (id: string) => void;
   onOpenRecords: (date: string) => void;
-  onBackToPlanner: () => void;
 };
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
-const TEXT_COLORS = [
-  ["#111318", "검정"],
-  ["#dc2626", "빨강"],
-  ["#2563eb", "파랑"],
-  ["#059669", "초록"],
-  ["#7c3aed", "보라"],
-] as const;
-const HIGHLIGHTS = [
-  ["transparent", "없음"],
-  ["#fef08a", "노랑"],
-  ["#fbcfe8", "핑크"],
-  ["#bbf7d0", "민트"],
-  ["#bae6fd", "하늘"],
+const SCHEDULE_COLORS = [
+  ["#FFE4E6", "#F43F5E", "코랄"],
+  ["#FEF3C7", "#D97706", "노랑"],
+  ["#DCFCE7", "#16A34A", "초록"],
+  ["#DBEAFE", "#2563EB", "파랑"],
+  ["#EDE9FE", "#7C3AED", "보라"],
+  ["#FCE7F3", "#DB2777", "핑크"],
 ] as const;
 
 function dateKey(year: number, month: number, day: number) {
@@ -55,15 +58,21 @@ function formatHoursMinutes(totalSeconds: number) {
   return hours > 0 ? `${hours}시간 ${minutes}분` : `${minutes}분`;
 }
 
-function formatDateHeading(date: string) {
-  const [year, month, day] = date.split("-");
-  return `${year}년 ${month}월 ${day}일`;
-}
-
-function getMemoTextColor(memo: CalendarMemo) {
-  return memo.color && memo.color !== "#111318"
-    ? memo.color
-    : "var(--text-main)";
+function normalizeSchedule(item: CalendarMemo): ScheduleItem {
+  const date = item.startDate ?? item.date ?? "";
+  return {
+    id: item.id,
+    startDate: date,
+    endDate: item.endDate ?? date,
+    text: item.text,
+    completed: item.completed ?? false,
+    color: item.color && item.color !== "#111318"
+      ? item.color
+      : item.highlight && item.highlight !== "transparent"
+        ? item.highlight
+        : "#FFE4E6",
+    accentColor: item.accentColor ?? "#F43F5E",
+  };
 }
 
 export function CalendarView({
@@ -74,33 +83,30 @@ export function CalendarView({
   memosByDate,
   onSelectDate,
   onChangeMonth,
-  onAddMemo,
-  onDeleteMemo,
-  onClearMemos,
+  onAddSchedule,
+  onDeleteSchedule,
+  onToggleSchedule,
   onOpenRecords,
-  onBackToPlanner,
 }: CalendarViewProps) {
   const [draft, setDraft] = useState("");
-  const [selectedColor, setSelectedColor] = useState("#111318");
-  const [selectedHighlight, setSelectedHighlight] = useState("transparent");
-  const [stylePickerOpen, setStylePickerOpen] = useState(false);
+  const [draftEndDate, setDraftEndDate] = useState(selectedDate);
+  const [composerDate, setComposerDate] = useState<string | null>(null);
+  const [colorOpen, setColorOpen] = useState(false);
+  const [selectedColorIndex, setSelectedColorIndex] = useState(0);
   const [year, monthNumber] = month.split("-").map(Number);
-  const holidaysInYear = useKoreanHolidays(year);
-  const holidays = holidaysInYear;
+  const holidays = useKoreanHolidays(year);
   const monthDate = new Date(year, monthNumber - 1, 1);
   const firstDay = monthDate.getDay();
   const daysInMonth = new Date(year, monthNumber, 0).getDate();
   const previousMonthDays = new Date(year, monthNumber - 1, 0).getDate();
-  const totalCells = 42;
-  const selectedMemos = memosByDate[selectedDate] ?? [];
 
-  function submitMemo(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = draft.trim();
-    if (!text) return;
-    onAddMemo(selectedDate, text, selectedColor, selectedHighlight);
-    setDraft("");
-  }
+  useEffect(() => {
+    setDraftEndDate(selectedDate);
+  }, [selectedDate]);
+
+  const allSchedules = Object.values(memosByDate)
+    .flat()
+    .map(normalizeSchedule);
 
   function changeMonth(amount: number) {
     const next = new Date(year, monthNumber - 1 + amount, 1);
@@ -111,22 +117,48 @@ export function CalendarView({
 
   function selectCalendarDate(date: string) {
     onSelectDate(date);
-    if (date.slice(0, 7) !== month) onChangeMonth(date.slice(0, 7));
+    setDraftEndDate(date);
+    setComposerDate(null);
+    setColorOpen(false);
   }
 
-  function handleCellKeyDown(
-    event: KeyboardEvent<HTMLDivElement>,
-    date: string,
-  ) {
+  function handleCellKeyDown(event: KeyboardEvent<HTMLDivElement>, date: string) {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       selectCalendarDate(date);
     }
   }
 
-  const cells = Array.from({ length: totalCells }, (_, index) => {
+  function openComposer(date: string) {
+    onSelectDate(date);
+    setDraft("");
+    setDraftEndDate(date);
+    setComposerDate(date);
+    setColorOpen(false);
+  }
+
+  function submitSchedule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!composerDate || !draft.trim()) return;
+    const endDate = draftEndDate >= composerDate ? draftEndDate : composerDate;
+    const [color, accentColor] = SCHEDULE_COLORS[selectedColorIndex];
+    onAddSchedule({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      startDate: composerDate,
+      endDate,
+      text: draft.trim(),
+      completed: false,
+      color,
+      accentColor,
+    });
+    setDraft("");
+    setComposerDate(null);
+  }
+
+  const cells = Array.from({ length: 42 }, (_, index) => {
     let cellDate: Date;
     let isOtherMonth = false;
+
     if (index < firstDay) {
       cellDate = new Date(year, monthNumber - 2, previousMonthDays - firstDay + index + 1);
       isOtherMonth = true;
@@ -142,20 +174,21 @@ export function CalendarView({
       cellDate.getMonth() + 1,
       cellDate.getDate(),
     );
-    const memos = memosByDate[date] ?? [];
+    const schedules = allSchedules.filter(
+      (item) => date >= item.startDate && date <= item.endDate,
+    );
     const holiday = holidays[date];
-    const classes = [
-      "notion-day-cell",
-      isOtherMonth ? "other-month" : "",
-      date === today ? "today-cell" : "",
-      date === selectedDate ? "selected-cell" : "",
-      holiday ? "holiday-cell" : "",
-    ].filter(Boolean).join(" ");
 
     return (
       <div
         key={date}
-        className={`${classes}${isOtherMonth ? " empty-other-month" : ""}`}
+        className={[
+          "notion-day-cell",
+          isOtherMonth ? "other-month empty-other-month" : "",
+          date === today ? "today-cell" : "",
+          date === selectedDate ? "selected-cell" : "",
+          holiday ? "holiday-cell" : "",
+        ].filter(Boolean).join(" ")}
         role={isOtherMonth ? undefined : "button"}
         tabIndex={isOtherMonth ? -1 : 0}
         aria-pressed={isOtherMonth ? undefined : date === selectedDate}
@@ -165,45 +198,149 @@ export function CalendarView({
         {!isOtherMonth && (
           <>
             <div className="notion-day-header">
-              <span
-                className={`notion-day-num${cellDate.getDate() === 1 ? " month-day-num" : ""}`}
-              >
-                {cellDate.getDate() === 1
-                  ? `${cellDate.getMonth() + 1}/${cellDate.getDate()}`
-                  : cellDate.getDate()}
+              <span className={`notion-day-num${cellDate.getDate() === 1 ? " month-day-num" : ""}`}>
+                {cellDate.getDate() === 1 ? `${cellDate.getMonth() + 1}/${cellDate.getDate()}` : cellDate.getDate()}
               </span>
               {(studySecondsByDate[date] ?? 0) > 0 && (
                 <span className="notion-study-pill">
                   {formatHoursMinutes(studySecondsByDate[date])}
                 </span>
               )}
-            </div>
-            {holiday && (
-              <div className="notion-holiday-bar" title={holiday}>
-                {holiday}
-              </div>
-            )}
-            {memos.slice(0, 3).map((memo) => (
-              <div
-                className="notion-event-bar"
-                key={memo.id}
-                style={{
-                  color: getMemoTextColor(memo),
-                  background:
-                    memo.highlight && memo.highlight !== "transparent"
-                      ? memo.highlight
-                      : `color-mix(in srgb, ${getMemoTextColor(memo)} 12%, rgba(var(--card-rgb), 0.96))`,
-                  borderLeftColor: getMemoTextColor(memo),
+              <button
+                type="button"
+                className="notion-cell-add"
+                aria-label={`${date} 일정 추가`}
+                title="일정 추가"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openComposer(date);
                 }}
-                title={memo.text}
               >
-                {memo.text}
-              </div>
-            ))}
-            {memos.length > 3 && (
-              <div style={{ fontSize: "0.64rem", fontWeight: 700, color: "var(--text-sub)", paddingLeft: 4 }}>
-                +{memos.length - 3}개 더보기
-              </div>
+                +
+              </button>
+            </div>
+
+            {holiday && <div className="notion-holiday-bar" title={holiday}>{holiday}</div>}
+
+            <div className="notion-schedule-list">
+              {schedules.slice(0, 4).map((schedule) => {
+                const startsHere = schedule.startDate === date;
+                const endsHere = schedule.endDate === date;
+                return (
+                  <button
+                    type="button"
+                    key={schedule.id}
+                    className={[
+                      "notion-schedule-bar",
+                      startsHere ? "period-start" : "period-continue",
+                      endsHere ? "period-end" : "",
+                      schedule.completed ? "completed" : "",
+                    ].filter(Boolean).join(" ")}
+                    style={{
+                      background: schedule.color,
+                      borderLeftColor: schedule.accentColor,
+                      color: schedule.accentColor,
+                    }}
+                    title={`${schedule.startDate} ~ ${schedule.endDate}: ${schedule.text}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onToggleSchedule(schedule.id);
+                    }}
+                  >
+                    <span className="schedule-check" aria-hidden="true">
+                      {schedule.completed ? "✓" : ""}
+                    </span>
+                    <span className="schedule-text">{schedule.text}</span>
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      className="schedule-delete"
+                      aria-label={`${schedule.text} 삭제`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onDeleteSchedule(schedule.id);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          onDeleteSchedule(schedule.id);
+                        }
+                      }}
+                    >
+                      ×
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {composerDate === date && (
+              <form
+                className="notion-inline-composer"
+                onSubmit={submitSchedule}
+                onClick={(event) => event.stopPropagation()}
+              >
+                <input
+                  className="notion-schedule-input"
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  placeholder="일정 이름"
+                  maxLength={50}
+                  autoFocus
+                  aria-label="일정 이름"
+                />
+                <div className="notion-schedule-range">
+                  <input
+                    type="date"
+                    value={composerDate}
+                    readOnly
+                    aria-label="시작일"
+                  />
+                  <span>~</span>
+                  <input
+                    type="date"
+                    value={draftEndDate}
+                    min={composerDate}
+                    onChange={(event) => setDraftEndDate(event.target.value)}
+                    aria-label="종료일"
+                  />
+                </div>
+                <div className="notion-color-row">
+                  <div className="notion-color-picker">
+                    <button
+                      type="button"
+                      className="notion-color-dot"
+                      style={{
+                        background: SCHEDULE_COLORS[selectedColorIndex][0],
+                        borderColor: SCHEDULE_COLORS[selectedColorIndex][1],
+                      }}
+                      aria-label="일정 컬러 선택"
+                      aria-expanded={colorOpen}
+                      onClick={() => setColorOpen((open) => !open)}
+                    />
+                    {colorOpen && (
+                      <div className="notion-color-menu">
+                        {SCHEDULE_COLORS.map(([color, accent, label], index) => (
+                          <button
+                            type="button"
+                            key={color}
+                            className="notion-color-option"
+                            aria-label={label}
+                            title={label}
+                            style={{ background: color, borderColor: accent }}
+                            onClick={() => {
+                              setSelectedColorIndex(index);
+                              setColorOpen(false);
+                            }}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <button type="submit" className="notion-schedule-save">추가</button>
+                </div>
+              </form>
             )}
           </>
         )}
@@ -214,10 +351,10 @@ export function CalendarView({
   return (
     <div className="notion-cal-shell">
       <div className="notion-cal-topbar">
-        <div className="notion-cal-title-group">
-          <div className="notion-cal-month">{year}년 {monthNumber}월</div>
-          <div className="notion-nav-pill">
-            <button type="button" onClick={() => changeMonth(-1)} title="이전 달">‹</button>
+        <div className="notion-cal-month">{year}년 {monthNumber}월</div>
+        <div className="notion-cal-actions">
+          <div className="notion-nav-ghost">
+            <button type="button" onClick={() => changeMonth(-1)} title="이전 달" aria-label="이전 달">‹</button>
             <button
               type="button"
               onClick={() => {
@@ -227,25 +364,14 @@ export function CalendarView({
             >
               오늘
             </button>
-            <button type="button" onClick={() => changeMonth(1)} title="다음 달">›</button>
+            <button type="button" onClick={() => changeMonth(1)} title="다음 달" aria-label="다음 달">›</button>
           </div>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
           <button
             type="button"
-            className="ghost-pill-btn"
-            style={{ height: 32, fontSize: "0.78rem" }}
+            className="ghost-pill-btn notion-record-button"
             onClick={() => onOpenRecords(selectedDate)}
           >
             공부 기록 상세
-          </button>
-          <button
-            type="button"
-            className="ghost-pill-btn"
-            style={{ height: 32, fontSize: "0.78rem" }}
-            onClick={onBackToPlanner}
-          >
-            플래너
           </button>
         </div>
       </div>
@@ -255,163 +381,9 @@ export function CalendarView({
       </div>
       <div
         className="notion-grid-body"
-        style={{
-          gridTemplateRows: `repeat(${totalCells / 7}, minmax(0, 1fr))`,
-        }}
+        style={{ gridTemplateRows: "repeat(6, minmax(0, 1fr))" }}
       >
         {cells}
-      </div>
-
-      <div className="notion-detail-drawer">
-        <div className="panel-header-row">
-          <strong style={{ fontSize: "0.88rem", color: "var(--text-main)" }}>
-            {formatDateHeading(selectedDate)} 일정 · 메모
-          </strong>
-        </div>
-        <div className="cal-memo-compact-row">
-          <form
-            className="cal-line-input-row"
-            onSubmit={submitMemo}
-            style={{ flex: 1, minWidth: 0 }}
-          >
-            <div className="style-dropdown-wrap">
-              <button
-                type="button"
-                className="style-picker-trigger"
-                title="글자색 및 형광펜 선택"
-                style={{ height: 32, padding: "0 9px" }}
-                aria-expanded={stylePickerOpen}
-                onClick={() => setStylePickerOpen((open) => !open)}
-              >
-                <span
-                  className="style-preview-badge"
-                  style={{
-                    color: selectedColor,
-                    background:
-                      selectedHighlight === "transparent"
-                        ? "transparent"
-                        : selectedHighlight,
-                  }}
-                >
-                  가
-                </span>
-                <span style={{ fontSize: "0.7rem", opacity: 0.7 }}>▾</span>
-              </button>
-              <div className={`style-popover-menu${stylePickerOpen ? " open" : ""}`}>
-                <div>
-                  <div style={{ fontSize: 11.5, fontWeight: 800, color: "#4b5563", marginBottom: 5 }}>
-                    글자 색상
-                  </div>
-                  <div style={{ display: "flex", gap: 7, alignItems: "center" }}>
-                    {TEXT_COLORS.map(([color, label]) => (
-                      <button
-                        key={color}
-                        type="button"
-                        className={`cal-color-chip${selectedColor === color ? " selected" : ""}`}
-                        style={{ background: color, width: 20, height: 20 }}
-                        title={label}
-                        aria-label={label}
-                        onClick={() => setSelectedColor(color)}
-                      />
-                    ))}
-                    <input
-                      type="color"
-                      value={selectedColor}
-                      title="직접 색상 선택"
-                      aria-label="직접 글자 색상 선택"
-                      style={{ width: 22, height: 22, border: "none", background: "transparent", cursor: "pointer" }}
-                      onChange={(event) => setSelectedColor(event.target.value)}
-                    />
-                  </div>
-                </div>
-                <div style={{ height: 1, background: "rgba(17,19,24,0.08)" }} />
-                <div>
-                  <div style={{ fontSize: 11.5, fontWeight: 800, color: "#4b5563", marginBottom: 5 }}>
-                    형광펜 배경
-                  </div>
-                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                    {HIGHLIGHTS.map(([color, label]) => (
-                      <button
-                        key={color}
-                        type="button"
-                        className={`cal-hl-pill${color === "transparent" ? " none-pill" : ""}${selectedHighlight === color ? " selected" : ""}`}
-                        style={{
-                          background:
-                            color === "transparent" ? undefined : color,
-                          width: 26,
-                          height: 20,
-                        }}
-                        title={label}
-                        aria-label={`${label} 형광펜`}
-                        onClick={() => setSelectedHighlight(color)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-            <input
-              type="text"
-              className="ux-input"
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              placeholder="일정·메모 입력 후 Enter..."
-              maxLength={50}
-              aria-label="일정·메모 입력"
-              style={{ height: 32, fontSize: "0.78rem" }}
-            />
-            <button
-              type="submit"
-              className="accent-pill-btn"
-              style={{ height: 32, padding: "0 12px", fontSize: "0.76rem", flexShrink: 0 }}
-            >
-              추가
-            </button>
-            <button
-              type="button"
-              className="ghost-pill-btn"
-              style={{ height: 32, fontSize: "0.74rem", padding: "0 10px", flexShrink: 0 }}
-              onClick={() => onClearMemos(selectedDate)}
-            >
-              전체 삭제
-            </button>
-          </form>
-        </div>
-        <div className="cal-line-items-wrap" style={{ maxWidth: 620 }}>
-          {selectedMemos.map((memo) => (
-            <div
-              className="cal-line-item-row"
-              key={memo.id}
-            >
-              <span
-                className="cal-line-item-badge"
-                style={{
-                  color: getMemoTextColor(memo),
-                  background:
-                    memo.highlight === "transparent"
-                      ? `color-mix(in srgb, ${getMemoTextColor(memo)} 12%, rgba(var(--card-rgb), 0.96))`
-                      : memo.highlight,
-                }}
-              >
-                {memo.text}
-              </span>
-              <button
-                type="button"
-                className="todo-del"
-                title="줄 삭제"
-                aria-label={`${memo.text} 삭제`}
-                onClick={() => onDeleteMemo(selectedDate, memo.id)}
-              >
-                ✕
-              </button>
-            </div>
-          ))}
-          {selectedMemos.length === 0 && (
-            <div style={{ fontSize: "0.76rem", color: "var(--text-sub)", padding: "4px 2px" }}>
-              등록된 일정·메모가 없습니다.
-            </div>
-          )}
-        </div>
       </div>
     </div>
   );
