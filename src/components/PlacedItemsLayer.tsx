@@ -89,6 +89,7 @@ type PlacedItemsLayerProps = {
   onSelect: (id: string) => void;
   onDeselect: () => void;
   onUpdate: (id: string, patch: Partial<PlacedItem>) => void;
+  onInteractionChange?: (interacting: boolean) => void;
   onDrop: (id: string, globalX: number, globalY: number, width: number, height: number) => void;
   onPlace?: (item: PlacedItem, x: number, y: number) => void;
   onPlacementUpdate?: (patch: Partial<PlacedItem>) => void;
