@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
+import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { useKoreanHolidays } from "../hooks/useKoreanHolidays";
 
 export type CalendarMemo = {
@@ -51,13 +53,6 @@ function dateKey(year: number, month: number, day: number) {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-function formatHoursMinutes(totalSeconds: number) {
-  const totalMinutes = Math.floor(totalSeconds / 60);
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  return hours > 0 ? `${hours}시간 ${minutes}분` : `${minutes}분`;
-}
-
 function normalizeSchedule(item: CalendarMemo): ScheduleItem {
   const date = item.startDate ?? item.date ?? "";
   return {
@@ -79,7 +74,6 @@ export function CalendarView({
   selectedDate,
   month,
   today,
-  studySecondsByDate,
   memosByDate,
   onSelectDate,
   onChangeMonth,
@@ -91,6 +85,7 @@ export function CalendarView({
   const [draft, setDraft] = useState("");
   const [draftEndDate, setDraftEndDate] = useState(selectedDate);
   const [composerDate, setComposerDate] = useState<string | null>(null);
+  const [popoverPosition, setPopoverPosition] = useState({ top: 0, left: 0 });
   const [colorOpen, setColorOpen] = useState(false);
   const [selectedColorIndex, setSelectedColorIndex] = useState(0);
   const [year, monthNumber] = month.split("-").map(Number);
@@ -104,9 +99,29 @@ export function CalendarView({
     setDraftEndDate(selectedDate);
   }, [selectedDate]);
 
+  useEffect(() => {
+    if (!composerDate) return;
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") setComposerDate(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("resize", closeComposer);
+    window.addEventListener("scroll", closeComposer, true);
+    return () => {
+      window.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("resize", closeComposer);
+      window.removeEventListener("scroll", closeComposer, true);
+    };
+  }, [composerDate]);
+
+  function closeComposer() {
+    setComposerDate(null);
+  }
+
   const allSchedules = Object.values(memosByDate)
     .flat()
     .map(normalizeSchedule);
+  const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
 
   function changeMonth(amount: number) {
     const next = new Date(year, monthNumber - 1 + amount, 1);
@@ -130,6 +145,23 @@ export function CalendarView({
   }
 
   function openComposer(date: string) {
+    const trigger = document.activeElement as HTMLElement | null;
+    const rect = trigger?.closest(".notion-day-cell")?.getBoundingClientRect();
+    const width = 280;
+    const estimatedHeight = 230;
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const sourceLeft = rect?.right ?? 0;
+    const sourceTop = rect?.top ?? 0;
+    let left = sourceLeft + 8;
+    if (left + width > viewportWidth - 12) left = (rect?.left ?? 0) - width - 8;
+    left = Math.max(12, Math.min(left, viewportWidth - width - 12));
+    let top = sourceTop;
+    if (top + estimatedHeight > viewportHeight - 12) {
+      top = viewportHeight - estimatedHeight - 12;
+    }
+    top = Math.max(12, top);
+    setPopoverPosition({ top, left });
     onSelectDate(date);
     setDraft("");
     setDraftEndDate(date);
@@ -155,7 +187,7 @@ export function CalendarView({
     setComposerDate(null);
   }
 
-  const cells = Array.from({ length: 42 }, (_, index) => {
+  const cells = Array.from({ length: totalCells }, (_, index) => {
     let cellDate: Date;
     let isOtherMonth = false;
 
@@ -195,17 +227,17 @@ export function CalendarView({
         onClick={isOtherMonth ? undefined : () => selectCalendarDate(date)}
         onKeyDown={isOtherMonth ? undefined : (event) => handleCellKeyDown(event, date)}
       >
+        {isOtherMonth && (
+          <span className="notion-outside-date">
+            {cellDate.getMonth() + 1}/{cellDate.getDate()}
+          </span>
+        )}
         {!isOtherMonth && (
           <>
             <div className="notion-day-header">
               <span className={`notion-day-num${cellDate.getDate() === 1 ? " month-day-num" : ""}`}>
                 {cellDate.getDate() === 1 ? `${cellDate.getMonth() + 1}/${cellDate.getDate()}` : cellDate.getDate()}
               </span>
-              {(studySecondsByDate[date] ?? 0) > 0 && (
-                <span className="notion-study-pill">
-                  {formatHoursMinutes(studySecondsByDate[date])}
-                </span>
-              )}
               <button
                 type="button"
                 className="notion-cell-add"
@@ -275,73 +307,6 @@ export function CalendarView({
               })}
             </div>
 
-            {composerDate === date && (
-              <form
-                className="notion-inline-composer"
-                onSubmit={submitSchedule}
-                onClick={(event) => event.stopPropagation()}
-              >
-                <input
-                  className="notion-schedule-input"
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  placeholder="일정 이름"
-                  maxLength={50}
-                  autoFocus
-                  aria-label="일정 이름"
-                />
-                <div className="notion-schedule-range">
-                  <input
-                    type="date"
-                    value={composerDate}
-                    readOnly
-                    aria-label="시작일"
-                  />
-                  <span>~</span>
-                  <input
-                    type="date"
-                    value={draftEndDate}
-                    min={composerDate}
-                    onChange={(event) => setDraftEndDate(event.target.value)}
-                    aria-label="종료일"
-                  />
-                </div>
-                <div className="notion-color-row">
-                  <div className="notion-color-picker">
-                    <button
-                      type="button"
-                      className="notion-color-dot"
-                      style={{
-                        background: SCHEDULE_COLORS[selectedColorIndex][0],
-                        borderColor: SCHEDULE_COLORS[selectedColorIndex][1],
-                      }}
-                      aria-label="일정 컬러 선택"
-                      aria-expanded={colorOpen}
-                      onClick={() => setColorOpen((open) => !open)}
-                    />
-                    {colorOpen && (
-                      <div className="notion-color-menu">
-                        {SCHEDULE_COLORS.map(([color, accent, label], index) => (
-                          <button
-                            type="button"
-                            key={color}
-                            className="notion-color-option"
-                            aria-label={label}
-                            title={label}
-                            style={{ background: color, borderColor: accent }}
-                            onClick={() => {
-                              setSelectedColorIndex(index);
-                              setColorOpen(false);
-                            }}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <button type="submit" className="notion-schedule-save">추가</button>
-                </div>
-              </form>
-            )}
           </>
         )}
       </div>
@@ -353,8 +318,23 @@ export function CalendarView({
       <div className="notion-cal-topbar">
         <div className="notion-cal-month">{year}년 {monthNumber}월</div>
         <div className="notion-cal-actions">
+          <div className="calendar-segment-tabs" role="tablist" aria-label="캘린더 화면 전환">
+            <button type="button" className="active" role="tab" aria-selected="true">
+              캘린더
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              onClick={() => onOpenRecords(selectedDate)}
+            >
+              공부 기록
+            </button>
+          </div>
           <div className="notion-nav-ghost">
-            <button type="button" onClick={() => changeMonth(-1)} title="이전 달" aria-label="이전 달">‹</button>
+            <button type="button" onClick={() => changeMonth(-1)} title="이전 달" aria-label="이전 달">
+              <ChevronLeft size={15} strokeWidth={1.75} />
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -364,15 +344,10 @@ export function CalendarView({
             >
               오늘
             </button>
-            <button type="button" onClick={() => changeMonth(1)} title="다음 달" aria-label="다음 달">›</button>
+            <button type="button" onClick={() => changeMonth(1)} title="다음 달" aria-label="다음 달">
+              <ChevronRight size={15} strokeWidth={1.75} />
+            </button>
           </div>
-          <button
-            type="button"
-            className="ghost-pill-btn notion-record-button"
-            onClick={() => onOpenRecords(selectedDate)}
-          >
-            공부 기록 상세
-          </button>
         </div>
       </div>
 
@@ -381,10 +356,120 @@ export function CalendarView({
       </div>
       <div
         className="notion-grid-body"
-        style={{ gridTemplateRows: "repeat(6, minmax(0, 1fr))" }}
+        style={{ gridTemplateRows: `repeat(${totalCells / 7}, minmax(0, 1fr))` }}
       >
         {cells}
       </div>
+      {composerDate &&
+        createPortal(
+          <div
+            className="calendar-schedule-popover"
+            role="dialog"
+            aria-label="일정 추가"
+            style={{ top: popoverPosition.top, left: popoverPosition.left }}
+          >
+            <div className="calendar-popover-header">
+              <div>
+                {new Intl.DateTimeFormat("ko-KR", {
+                  month: "long",
+                  day: "numeric",
+                  weekday: "short",
+                }).format(new Date(`${composerDate}T12:00:00`))}
+              </div>
+              <button type="button" aria-label="닫기" onClick={closeComposer}>
+                <X size={16} strokeWidth={1.75} />
+              </button>
+            </div>
+            <form className="calendar-popover-form" onSubmit={submitSchedule}>
+              <div className="calendar-popover-input-row">
+                <div className="notion-color-picker">
+                  <button
+                    type="button"
+                    className="notion-color-dot"
+                    style={{
+                      background: SCHEDULE_COLORS[selectedColorIndex][0],
+                      borderColor: SCHEDULE_COLORS[selectedColorIndex][1],
+                    }}
+                    aria-label="일정 컬러 선택"
+                    aria-expanded={colorOpen}
+                    onClick={() => setColorOpen((open) => !open)}
+                  >
+                    <ChevronRight size={10} strokeWidth={1.75} className="color-dot-chevron" />
+                  </button>
+                  {colorOpen && (
+                    <div className="notion-color-menu">
+                      {SCHEDULE_COLORS.map(([color, accent, label], index) => (
+                        <button
+                          type="button"
+                          key={color}
+                          className="notion-color-option"
+                          aria-label={label}
+                          title={label}
+                          style={{ background: color, borderColor: accent }}
+                          onClick={() => {
+                            setSelectedColorIndex(index);
+                            setColorOpen(false);
+                          }}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <input
+                  className="calendar-popover-input"
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  placeholder="일정·메모 입력 후 Enter..."
+                  maxLength={50}
+                  autoFocus
+                  aria-label="일정·메모 입력"
+                />
+                <button type="submit" className="calendar-popover-plus" aria-label="일정 추가">
+                  <Plus size={16} strokeWidth={1.75} />
+                </button>
+              </div>
+              <label className="calendar-popover-enddate">
+                <span>종료일</span>
+                <input
+                  type="date"
+                  value={draftEndDate}
+                  min={composerDate}
+                  onChange={(event) => setDraftEndDate(event.target.value)}
+                />
+              </label>
+            </form>
+            <div className="calendar-popover-checklist">
+              {allSchedules
+                .filter((item) => composerDate >= item.startDate && composerDate <= item.endDate)
+                .map((item) => (
+                  <div className="calendar-popover-check-row" key={item.id}>
+                    <button
+                      type="button"
+                      className={`calendar-popover-check${item.completed ? " checked" : ""}`}
+                      style={{ borderColor: item.accentColor, color: item.accentColor }}
+                      aria-label={item.completed ? "완료 해제" : "완료"}
+                      onClick={() => onToggleSchedule(item.id)}
+                    >
+                      {item.completed ? "✓" : ""}
+                    </button>
+                    <span className={item.completed ? "completed" : ""}>{item.text}</span>
+                    <button
+                      type="button"
+                      className="calendar-popover-delete"
+                      aria-label={`${item.text} 삭제`}
+                      onClick={() => onDeleteSchedule(item.id)}
+                    >
+                      <X size={14} strokeWidth={1.75} />
+                    </button>
+                  </div>
+                ))}
+              {!allSchedules.some((item) => composerDate >= item.startDate && composerDate <= item.endDate) && (
+                <div className="calendar-popover-empty">등록된 일정이 없습니다.</div>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

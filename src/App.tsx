@@ -2893,9 +2893,11 @@ function App() {
             <div className="subpage-scroll">
               <RecordsView
                 date={selectedDate}
-                sessions={sessions.filter((session) => session.date === selectedDate)}
+                month={calendarMonth}
+                sessions={sessions}
+                subjectColors={subjectColors}
                 goalMinutes={goalMinutes}
-                onBack={() => setMainView("planner")}
+                onBack={() => setMainView("calendar")}
                 onSelectDate={selectDate}
                 onSaveSession={saveStudySession}
                 onDeleteSession={(id) =>
