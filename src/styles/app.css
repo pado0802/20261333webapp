@@ -5583,10 +5583,13 @@
       border: 0;
       border-radius: 7px;
       background: transparent;
-      color: var(--text-main);
+      color: #9CA3AF;
       font-size: 0.78rem;
       font-weight: 700;
       cursor: pointer;
+    }
+    .notion-nav-ghost button:nth-child(2) {
+      color: #4B5563;
     }
     .notion-nav-ghost button:hover {
       background: #f3f4f6;
@@ -5762,6 +5765,8 @@
       white-space: normal;
       overflow: hidden;
       overflow-wrap: anywhere;
+      width: 100%;
+      text-align: left;
     }
     .notion-detail-drawer {
       padding: 11px 16px;
@@ -5885,15 +5890,7 @@
       opacity: 0.55;
     }
     .schedule-check {
-      width: 12px;
-      height: 12px;
-      flex: 0 0 12px;
-      display: grid;
-      place-items: center;
-      border: 1px solid currentColor;
-      border-radius: 3px;
-      line-height: 1;
-      font-size: 0.58rem;
+      display: none;
     }
     .schedule-text {
       min-width: 0;
@@ -6201,10 +6198,26 @@
     .calendar-popover-check-row {
       min-height: 32px;
       display: grid;
-      grid-template-columns: 18px minmax(0, 1fr) 24px;
+      grid-template-columns: minmax(0, 1fr) 24px;
       align-items: center;
       gap: 6px;
       font-size: 0.72rem;
+    }
+    .calendar-popover-text-toggle {
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      text-align: left;
+      font: inherit;
+      cursor: pointer;
+    }
+    .calendar-popover-text-toggle span {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .calendar-popover-check-row > span {
       min-width: 0;

@@ -315,14 +315,14 @@ export function CalendarView({
       >
         {isOtherMonth && (
           <span className="notion-outside-date">
-            {cellDate.getMonth() + 1}/{cellDate.getDate()}
+            {cellDate.getDate()}
           </span>
         )}
         {!isOtherMonth && (
           <>
             <div className="notion-day-header">
-              <span className={`notion-day-num${cellDate.getDate() === 1 ? " month-day-num" : ""}`}>
-                {cellDate.getDate() === 1 ? `${cellDate.getMonth() + 1}/${cellDate.getDate()}` : cellDate.getDate()}
+              <span className="notion-day-num">
+                {cellDate.getDate()}
               </span>
               <button
                 type="button"
@@ -368,9 +368,6 @@ export function CalendarView({
                       onToggleSchedule(schedule.id);
                     }}
                   >
-                    <span className="schedule-check" aria-hidden="true">
-                      {schedule.completed ? "✓" : ""}
-                    </span>
                     <span className="schedule-text">{schedule.text}</span>
                     <span
                       role="button"
@@ -431,7 +428,7 @@ export function CalendarView({
                 onSelectDate(today);
               }}
             >
-              오늘
+              TODAY
             </button>
             <button type="button" onClick={() => changeMonth(1)} title="다음 달" aria-label="다음 달">
               <ChevronRight size={15} strokeWidth={1.75} />
@@ -519,24 +516,6 @@ export function CalendarView({
                   <Plus size={16} strokeWidth={1.75} />
                 </button>
               </div>
-              <div className={`calendar-color-accordion${colorOpen ? " open" : ""}`} aria-hidden={!colorOpen}>
-                <div className="calendar-color-palette">
-                  {SCHEDULE_COLORS.map(([color, accent, label], index) => (
-                    <button
-                      type="button"
-                      key={color}
-                      className={`calendar-color-option${selectedColorIndex === index ? " selected" : ""}`}
-                      aria-label={label}
-                      title={label}
-                      style={{ background: color, borderColor: accent }}
-                      onClick={() => {
-                        setSelectedColorIndex(index);
-                        setColorOpen(false);
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
               <div className={`calendar-period-options${draft.trim() || inputFocused ? " open" : ""}`}>
                 <label className="calendar-period-check">
                   <input
@@ -558,6 +537,24 @@ export function CalendarView({
                   </label>
                 )}
               </div>
+              <div className={`calendar-color-accordion${colorOpen ? " open" : ""}`} aria-hidden={!colorOpen}>
+                <div className="calendar-color-palette">
+                  {SCHEDULE_COLORS.map(([color, accent, label], index) => (
+                    <button
+                      type="button"
+                      key={color}
+                      className={`calendar-color-option${selectedColorIndex === index ? " selected" : ""}`}
+                      aria-label={label}
+                      title={label}
+                      style={{ background: color, borderColor: accent }}
+                      onClick={() => {
+                        setSelectedColorIndex(index);
+                        setColorOpen(false);
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
             </form>
             <div className="calendar-popover-checklist">
               {allSchedules
@@ -566,14 +563,13 @@ export function CalendarView({
                   <div className="calendar-popover-check-row" key={item.id}>
                     <button
                       type="button"
-                      className={`calendar-popover-check${item.completed ? " checked" : ""}`}
-                      style={{ borderColor: item.accentColor, color: item.accentColor }}
+                      className="calendar-popover-text-toggle"
+                      style={{ color: item.accentColor }}
                       aria-label={item.completed ? "완료 해제" : "완료"}
                       onClick={() => onToggleSchedule(item.id)}
                     >
-                      {item.completed ? "✓" : ""}
+                      <span className={item.completed ? "completed" : ""}>{item.text}</span>
                     </button>
-                    <span className={item.completed ? "completed" : ""}>{item.text}</span>
                     <button
                       type="button"
                       className="calendar-popover-delete"
