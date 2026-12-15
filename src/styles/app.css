@@ -5643,7 +5643,7 @@
       background: rgba(var(--card-rgb), 0.35);
     }
     .notion-dow-cell {
-      padding: 7px 10px;
+      padding: 7px 10px 7px 12px;
       font-size: 0.74rem;
       font-weight: 700;
       color: var(--text-sub);
@@ -5676,12 +5676,11 @@
       background: color-mix(in srgb, var(--accent-color) 6%, rgba(var(--card-rgb), 0.96));
     }
     .notion-day-cell.other-month {
-      background: rgba(var(--card-rgb), 0.45);
-      opacity: 0.58;
+      background: #FFFFFF;
+      opacity: 1;
     }
     .notion-day-cell.selected-cell {
-      background: color-mix(in srgb, var(--accent-color) 11%, rgba(var(--card-rgb), 0.98));
-      box-shadow: inset 0 0 0 1.8px var(--accent-color);
+      box-shadow: inset 0 0 0 1.5px var(--accent-color);
     }
     .notion-day-header {
       display: flex;
@@ -5711,9 +5710,11 @@
       padding: 0 4px;
       border-radius: 999px;
     }
+    .notion-day-cell.today-cell {
+      background: color-mix(in srgb, var(--accent-color) 7%, rgba(var(--card-rgb), 0.96));
+    }
     .notion-day-cell.today-cell .notion-day-num {
-      background: #eb5757;
-      color: #ffffff;
+      color: var(--accent-color);
       font-weight: 800;
     }
     .notion-day-cell.holiday-cell:not(.today-cell) .notion-day-num {
@@ -5786,6 +5787,7 @@
     }
     #view-calendar .notion-grid-body {
       min-height: 0;
+      position: relative;
       grid-template-columns: repeat(7, minmax(0, 1fr));
       grid-auto-rows: minmax(0, 1fr);
       overflow: hidden;
@@ -5795,7 +5797,7 @@
       min-height: 0;
       overflow-wrap: anywhere;
       overflow: hidden;
-      padding: clamp(3px, 0.75vh, 7px) clamp(3px, 0.65vw, 8px);
+      padding: clamp(3px, 0.75vh, 7px) 12px;
     }
     #view-calendar .notion-day-cell.empty-other-month {
       background: #FFFFFF;
@@ -5960,14 +5962,101 @@
     }
     .notion-color-dot,
     .notion-color-option {
-      width: 18px;
-      height: 18px;
-      border: 2px solid;
+      width: 16px;
+      height: 16px;
       border-radius: 50%;
       cursor: pointer;
     }
     .notion-color-dot {
       display: block;
+      position: relative;
+      border: 0;
+      background: #FFE4E6;
+    }
+    .calendar-color-accordion {
+      display: grid;
+      grid-template-rows: 0fr;
+      overflow: hidden;
+      transition: grid-template-rows 0.18s ease, opacity 0.16s ease;
+      opacity: 0;
+    }
+    .calendar-color-accordion.open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    .calendar-color-palette {
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      overflow: hidden;
+      padding: 10px 2px;
+    }
+    .calendar-color-accordion.open .calendar-color-palette {
+      min-height: 44px;
+    }
+    .calendar-color-option {
+      width: 24px;
+      height: 24px;
+      flex: 0 0 24px;
+      border: 2px solid transparent;
+      padding: 0;
+    }
+    .calendar-color-option.selected {
+      border-color: var(--text-main);
+      box-shadow: 0 0 0 2px #FFFFFF;
+    }
+    .calendar-period-options {
+      max-height: 0;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      overflow: hidden;
+      opacity: 0;
+      transition: max-height 0.18s ease, opacity 0.16s ease;
+    }
+    .calendar-period-options.open {
+      max-height: 36px;
+      opacity: 1;
+    }
+    .calendar-period-check,
+    .calendar-period-end {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #6B7280;
+      font-size: 0.68rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .calendar-period-end {
+      gap: 12px;
+      animation: periodEndIn 0.16s ease-out;
+    }
+    @keyframes periodEndIn {
+      from { opacity: 0; transform: translateX(-4px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .calendar-period-check input {
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      accent-color: var(--accent-color);
+    }
+    .calendar-period-end input {
+      height: 28px;
+      min-width: 118px;
+      border: 1px solid #E5E7EB;
+      border-radius: 7px;
+      background: #FFFFFF;
+      color: #26272A;
+      padding: 0 6px;
+      font: inherit;
+      font-size: 0.66rem;
+    }
+    .calendar-period-end input:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
     .notion-color-menu {
       position: absolute;
@@ -6045,7 +6134,7 @@
       display: grid;
       grid-template-columns: 24px minmax(0, 1fr) 28px;
       align-items: center;
-      gap: 6px;
+      gap: 12px;
     }
     .calendar-popover-input {
       min-width: 0;
@@ -6067,11 +6156,13 @@
     }
     .color-dot-chevron {
       position: absolute;
-      right: -3px;
-      bottom: -3px;
-      transform: rotate(90deg);
-      border-radius: 50%;
-      background: #FFFFFF;
+      left: 18px;
+      top: 2px;
+      color: #6B7280;
+      transition: transform 0.16s ease;
+    }
+    .color-dot-chevron.open {
+      transform: rotate(180deg);
     }
     .calendar-popover-enddate {
       display: grid;
@@ -6136,6 +6227,14 @@
       align-items: center;
       color: #9CA3AF;
       font-size: 0.68rem;
+    }
+    .notion-multiday-line {
+      position: absolute;
+      z-index: 12;
+      height: 2px;
+      min-width: 2px;
+      border-radius: 999px;
+      pointer-events: none;
     }
     .records-report-shell {
       width: min(1240px, 100%);
@@ -6551,7 +6650,7 @@
         grid-template-rows: auto auto minmax(0, 1fr);
       }
       #view-calendar .notion-dow-cell {
-        padding: 5px 4px;
+        padding: 5px 4px 5px 12px;
       }
       #view-calendar .notion-day-num {
         width: 22px;
@@ -6578,7 +6677,7 @@
         font-size: 1.05rem;
       }
       #view-calendar .notion-dow-cell {
-        padding: 5px 2px;
+        padding: 5px 2px 5px 12px;
         text-align: center;
       }
       #view-calendar .notion-detail-drawer {
@@ -6617,7 +6716,7 @@
         grid-template-rows: auto auto minmax(0, 1fr);
       }
       #view-calendar .notion-day-cell {
-        padding: 2px;
+        padding: 2px 12px;
       }
       #view-calendar .notion-event-bar {
         padding: 1px 3px;

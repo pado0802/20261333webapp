@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { useKoreanHolidays } from "../hooks/useKoreanHolidays";
 
 export type CalendarMemo = {
@@ -42,11 +42,11 @@ type CalendarViewProps = {
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const SCHEDULE_COLORS = [
   ["#FFE4E6", "#F43F5E", "코랄"],
-  ["#FEF3C7", "#D97706", "노랑"],
-  ["#DCFCE7", "#16A34A", "초록"],
-  ["#DBEAFE", "#2563EB", "파랑"],
-  ["#EDE9FE", "#7C3AED", "보라"],
-  ["#FCE7F3", "#DB2777", "핑크"],
+  ["#FFEDD5", "#F97316", "주황"],
+  ["#FEF3C7", "#EAB308", "노랑"],
+  ["#DCFCE7", "#22C55E", "초록"],
+  ["#DBEAFE", "#3B82F6", "파랑"],
+  ["#F3E8FF", "#A855F7", "보라"],
 ] as const;
 
 function dateKey(year: number, month: number, day: number) {
@@ -88,6 +88,9 @@ export function CalendarView({
   const [popoverPosition, setPopoverPosition] = useState({ top: 0, left: 0 });
   const [colorOpen, setColorOpen] = useState(false);
   const [selectedColorIndex, setSelectedColorIndex] = useState(0);
+  const [periodEnabled, setPeriodEnabled] = useState(false);
+  const [inputFocused, setInputFocused] = useState(false);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const [year, monthNumber] = month.split("-").map(Number);
   const holidays = useKoreanHolidays(year);
   const monthDate = new Date(year, monthNumber - 1, 1);
@@ -101,16 +104,44 @@ export function CalendarView({
 
   useEffect(() => {
     if (!composerDate) return;
+    const frame = window.requestAnimationFrame(() => {
+      const popover = popoverRef.current;
+      if (!popover) return;
+      const rect = popover.getBoundingClientRect();
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+      let top = popoverPosition.top;
+      let left = popoverPosition.left;
+      top = Math.max(16, Math.min(top, viewportHeight - rect.height - 16));
+      left = Math.max(16, Math.min(left, viewportWidth - rect.width - 16));
+      setPopoverPosition((previous) =>
+        previous.top === top && previous.left === left
+          ? previous
+          : { top, left },
+      );
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [composerDate, colorOpen, draft, periodEnabled, popoverPosition.top, popoverPosition.left]);
+
+  useEffect(() => {
+    if (!composerDate) return;
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") setComposerDate(null);
     };
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target as HTMLElement;
+      if (
+        !popoverRef.current?.contains(target) &&
+        !target.closest(".notion-cell-add")
+      ) {
+        setComposerDate(null);
+      }
+    };
     window.addEventListener("keydown", closeOnEscape);
-    window.addEventListener("resize", closeComposer);
-    window.addEventListener("scroll", closeComposer, true);
+    window.addEventListener("pointerdown", closeOnOutsidePointer);
     return () => {
       window.removeEventListener("keydown", closeOnEscape);
-      window.removeEventListener("resize", closeComposer);
-      window.removeEventListener("scroll", closeComposer, true);
+      window.removeEventListener("pointerdown", closeOnOutsidePointer);
     };
   }, [composerDate]);
 
@@ -122,6 +153,57 @@ export function CalendarView({
     .flat()
     .map(normalizeSchedule);
   const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+  const weekCount = totalCells / 7;
+  const multidayBars = allSchedules
+    .filter((item) => item.startDate !== item.endDate)
+    .flatMap((item) => {
+      const bars: Array<{
+        id: string;
+        left: string;
+        width: string;
+        top: string;
+        color: string;
+        accentColor: string;
+      }> = [];
+
+      for (let week = 0; week < weekCount; week += 1) {
+        const weekStart = new Date(year, monthNumber - 1, 1 - firstDay + week * 7);
+        const weekEnd = new Date(year, monthNumber - 1, 1 - firstDay + week * 7 + 6);
+        const weekStartKey = dateKey(
+          weekStart.getFullYear(),
+          weekStart.getMonth() + 1,
+          weekStart.getDate(),
+        );
+        const weekEndKey = dateKey(
+          weekEnd.getFullYear(),
+          weekEnd.getMonth() + 1,
+          weekEnd.getDate(),
+        );
+        if (item.endDate < weekStartKey || item.startDate > weekEndKey) continue;
+
+        const visibleStart = item.startDate > weekStartKey ? item.startDate : weekStartKey;
+        const visibleEnd = item.endDate < weekEndKey ? item.endDate : weekEndKey;
+        const startDate = new Date(`${visibleStart}T12:00:00`);
+        const endDate = new Date(`${visibleEnd}T12:00:00`);
+        const startColumn = Math.round(
+          (startDate.getTime() - weekStart.getTime()) / 86400000,
+        );
+        const endColumn = Math.round(
+          (endDate.getTime() - weekStart.getTime()) / 86400000,
+        );
+        if (startColumn < 0 || endColumn > 6) continue;
+
+        bars.push({
+          id: `${item.id}-${week}`,
+          left: `${(startColumn / 7) * 100}%`,
+          width: `${((endColumn - startColumn + 1) / 7) * 100}%`,
+          top: `calc(${((week + 1) * 100) / weekCount}% - 6px)`,
+          color: item.color,
+          accentColor: item.accentColor,
+        });
+      }
+      return bars;
+    });
 
   function changeMonth(amount: number) {
     const next = new Date(year, monthNumber - 1 + amount, 1);
@@ -144,27 +226,24 @@ export function CalendarView({
     }
   }
 
-  function openComposer(date: string) {
-    const trigger = document.activeElement as HTMLElement | null;
-    const rect = trigger?.closest(".notion-day-cell")?.getBoundingClientRect();
+  function openComposer(date: string, rect?: DOMRect) {
     const width = 280;
     const estimatedHeight = 230;
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
     const sourceLeft = rect?.right ?? 0;
-    const sourceTop = rect?.top ?? 0;
+    const sourceCenterY = rect ? rect.top + rect.height / 2 : viewportHeight / 2;
     let left = sourceLeft + 8;
     if (left + width > viewportWidth - 12) left = (rect?.left ?? 0) - width - 8;
     left = Math.max(12, Math.min(left, viewportWidth - width - 12));
-    let top = sourceTop;
-    if (top + estimatedHeight > viewportHeight - 12) {
-      top = viewportHeight - estimatedHeight - 12;
-    }
-    top = Math.max(12, top);
+    let top = sourceCenterY - estimatedHeight / 2;
+    top = Math.max(16, Math.min(top, viewportHeight - estimatedHeight - 16));
     setPopoverPosition({ top, left });
     onSelectDate(date);
     setDraft("");
     setDraftEndDate(date);
+    setPeriodEnabled(false);
+    setInputFocused(false);
     setComposerDate(date);
     setColorOpen(false);
   }
@@ -172,7 +251,10 @@ export function CalendarView({
   function submitSchedule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!composerDate || !draft.trim()) return;
-    const endDate = draftEndDate >= composerDate ? draftEndDate : composerDate;
+    const endDate =
+      periodEnabled && draftEndDate >= composerDate
+        ? draftEndDate
+        : composerDate;
     const [color, accentColor] = SCHEDULE_COLORS[selectedColorIndex];
     onAddSchedule({
       id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -184,6 +266,10 @@ export function CalendarView({
       accentColor,
     });
     setDraft("");
+    setDraftEndDate(composerDate);
+    setPeriodEnabled(false);
+    setInputFocused(false);
+    setColorOpen(false);
     setComposerDate(null);
   }
 
@@ -218,12 +304,12 @@ export function CalendarView({
           "notion-day-cell",
           isOtherMonth ? "other-month empty-other-month" : "",
           date === today ? "today-cell" : "",
-          date === selectedDate ? "selected-cell" : "",
+          composerDate === date ? "selected-cell" : "",
           holiday ? "holiday-cell" : "",
         ].filter(Boolean).join(" ")}
         role={isOtherMonth ? undefined : "button"}
         tabIndex={isOtherMonth ? -1 : 0}
-        aria-pressed={isOtherMonth ? undefined : date === selectedDate}
+        aria-pressed={isOtherMonth ? undefined : composerDate === date}
         onClick={isOtherMonth ? undefined : () => selectCalendarDate(date)}
         onKeyDown={isOtherMonth ? undefined : (event) => handleCellKeyDown(event, date)}
       >
@@ -245,7 +331,10 @@ export function CalendarView({
                 title="일정 추가"
                 onClick={(event) => {
                   event.stopPropagation();
-                  openComposer(date);
+                  openComposer(
+                    date,
+                    event.currentTarget.closest(".notion-day-cell")?.getBoundingClientRect(),
+                  );
                 }}
               >
                 +
@@ -359,10 +448,25 @@ export function CalendarView({
         style={{ gridTemplateRows: `repeat(${totalCells / 7}, minmax(0, 1fr))` }}
       >
         {cells}
+        {multidayBars.map((bar) => (
+          <div
+            key={bar.id}
+            className="notion-multiday-line"
+            title="기간 일정"
+            style={{
+              left: bar.left,
+              width: bar.width,
+              top: bar.top,
+              background: bar.accentColor,
+              boxShadow: `0 0 0 1px ${bar.color}`,
+            }}
+          />
+        ))}
       </div>
       {composerDate &&
         createPortal(
           <div
+            ref={popoverRef}
             className="calendar-schedule-popover"
             role="dialog"
             aria-label="일정 추가"
@@ -388,37 +492,24 @@ export function CalendarView({
                     className="notion-color-dot"
                     style={{
                       background: SCHEDULE_COLORS[selectedColorIndex][0],
-                      borderColor: SCHEDULE_COLORS[selectedColorIndex][1],
                     }}
                     aria-label="일정 컬러 선택"
                     aria-expanded={colorOpen}
                     onClick={() => setColorOpen((open) => !open)}
                   >
-                    <ChevronRight size={10} strokeWidth={1.75} className="color-dot-chevron" />
+                    <ChevronDown
+                      size={12}
+                      strokeWidth={1.75}
+                      className={`color-dot-chevron${colorOpen ? " open" : ""}`}
+                    />
                   </button>
-                  {colorOpen && (
-                    <div className="notion-color-menu">
-                      {SCHEDULE_COLORS.map(([color, accent, label], index) => (
-                        <button
-                          type="button"
-                          key={color}
-                          className="notion-color-option"
-                          aria-label={label}
-                          title={label}
-                          style={{ background: color, borderColor: accent }}
-                          onClick={() => {
-                            setSelectedColorIndex(index);
-                            setColorOpen(false);
-                          }}
-                        />
-                      ))}
-                    </div>
-                  )}
                 </div>
                 <input
                   className="calendar-popover-input"
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
+                  onFocus={() => setInputFocused(true)}
+                  onBlur={() => setInputFocused(false)}
                   placeholder="일정·메모 입력 후 Enter..."
                   maxLength={50}
                   autoFocus
@@ -428,15 +519,45 @@ export function CalendarView({
                   <Plus size={16} strokeWidth={1.75} />
                 </button>
               </div>
-              <label className="calendar-popover-enddate">
-                <span>종료일</span>
-                <input
-                  type="date"
-                  value={draftEndDate}
-                  min={composerDate}
-                  onChange={(event) => setDraftEndDate(event.target.value)}
-                />
-              </label>
+              <div className={`calendar-color-accordion${colorOpen ? " open" : ""}`} aria-hidden={!colorOpen}>
+                <div className="calendar-color-palette">
+                  {SCHEDULE_COLORS.map(([color, accent, label], index) => (
+                    <button
+                      type="button"
+                      key={color}
+                      className={`calendar-color-option${selectedColorIndex === index ? " selected" : ""}`}
+                      aria-label={label}
+                      title={label}
+                      style={{ background: color, borderColor: accent }}
+                      onClick={() => {
+                        setSelectedColorIndex(index);
+                        setColorOpen(false);
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+              <div className={`calendar-period-options${draft.trim() || inputFocused ? " open" : ""}`}>
+                <label className="calendar-period-check">
+                  <input
+                    type="checkbox"
+                    checked={periodEnabled}
+                    onChange={(event) => setPeriodEnabled(event.target.checked)}
+                  />
+                  <span>기간선 설정</span>
+                </label>
+                {periodEnabled && (
+                  <label className="calendar-period-end">
+                    <span>→</span>
+                    <input
+                      type="date"
+                      value={draftEndDate}
+                      min={composerDate ?? undefined}
+                      onChange={(event) => setDraftEndDate(event.target.value)}
+                    />
+                  </label>
+                )}
+              </div>
             </form>
             <div className="calendar-popover-checklist">
               {allSchedules
