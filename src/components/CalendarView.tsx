@@ -170,6 +170,7 @@ export function CalendarView({
     .flatMap((item) => {
       const bars: Array<{
         id: string;
+        scheduleId: string;
         left: string;
         width: string;
         top: string;
@@ -210,6 +211,7 @@ export function CalendarView({
 
         bars.push({
           id: `${item.id}-${week}`,
+          scheduleId: item.id,
           left: `${(startColumn / 7) * 100}%`,
           width: `${((endColumn - startColumn + 1) / 7) * 100}%`,
           top: `calc(${(week * 100) / weekCount}% + 34px)`,
@@ -476,6 +478,7 @@ export function CalendarView({
               "notion-multiday-bar",
               bar.startsHere ? "period-start" : "period-continue",
               bar.endsHere ? "period-end" : "",
+              allSchedules.find((item) => item.id === bar.scheduleId)?.completed ? "completed" : "",
             ].filter(Boolean).join(" ")}
             title={bar.text}
             style={{
@@ -485,6 +488,15 @@ export function CalendarView({
               background: bar.color,
               borderColor: bar.accentColor,
               color: bar.accentColor,
+            }}
+            role="button"
+            tabIndex={0}
+            onClick={() => onToggleSchedule(bar.scheduleId)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onToggleSchedule(bar.scheduleId);
+              }
             }}
           >
             {bar.startsHere && <span>{bar.text}</span>}

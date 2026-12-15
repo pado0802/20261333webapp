@@ -5901,6 +5901,8 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      cursor: pointer;
+      touch-action: manipulation;
     }
     .schedule-delete {
       display: none;
@@ -5916,6 +5918,22 @@
       display: grid;
     }
     .schedule-delete:hover {
+      background: rgba(255, 255, 255, 0.72);
+    }
+    .schedule-edit {
+      display: none;
+      width: 14px;
+      height: 14px;
+      flex: 0 0 14px;
+      place-items: center;
+      border-radius: 4px;
+      line-height: 1;
+    }
+    .notion-schedule-bar:hover .schedule-edit,
+    .notion-schedule-bar:focus-within .schedule-edit {
+      display: grid;
+    }
+    .schedule-edit:hover {
       background: rgba(255, 255, 255, 0.72);
     }
     .notion-inline-composer {
@@ -6033,21 +6051,21 @@
       max-height: 30px;
       height: 24px;
       opacity: 1;
-      margin-top: 8px;
+      margin-top: 0;
     }
     .calendar-period-line {
-      width: 230px;
+      width: 100%;
       height: 24px;
       display: flex;
       align-items: center;
-      gap: 12px;
-      margin: 0 0 0 16px;
+      gap: 8px;
+      margin: 0;
     }
     .calendar-period-check,
     .calendar-period-end {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       color: #6B7280;
       font-size: 0.68rem;
       font-weight: 700;
@@ -6060,7 +6078,7 @@
     .calendar-period-end {
       position: static;
       transform: none;
-      gap: 12px;
+      gap: 8px;
       animation: periodEndIn 0.16s ease-out;
     }
     @keyframes periodEndIn {
@@ -6075,8 +6093,8 @@
     }
     .calendar-period-end input {
       height: 30px;
-      width: 92px;
-      min-width: 92px;
+      width: 104px;
+      min-width: 104px;
       border: 0;
       border-radius: 0;
       background: #FFFFFF;
@@ -6084,6 +6102,7 @@
       padding: 0 6px;
       font: inherit;
       font-size: 0.66rem;
+      text-align: center;
     }
     .calendar-period-end input:disabled {
       opacity: 0.45;
@@ -6094,11 +6113,11 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 3px;
+      gap: 2px;
       border: 1px solid #E5E7EB;
       border-radius: 7px;
       background: #FFFFFF;
-      padding: 0 4px;
+      padding: 0 6px;
       color: #6B7280;
       font-size: 0.66rem;
     }
@@ -6170,8 +6189,8 @@
     }
     .calendar-popover-form {
       display: grid;
-      gap: 1px;
-      padding: 12px 16px 4px;
+      gap: 12px;
+      padding: 12px 16px 12px;
       border-bottom: 1px solid #E5E7EB;
     }
     .calendar-popover-input-row {
@@ -6249,6 +6268,7 @@
       text-align: left;
       font: inherit;
       cursor: pointer;
+      touch-action: manipulation;
     }
     .calendar-popover-text-toggle span {
       display: block;
@@ -6256,6 +6276,10 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    .calendar-popover-text-toggle span.completed {
+      text-decoration: line-through;
+      color: #9CA3AF;
     }
     .calendar-popover-check-row > span {
       min-width: 0;
@@ -6281,6 +6305,21 @@
     .calendar-popover-delete:hover {
       background: #F3F4F6;
     }
+    .calendar-popover-edit {
+      width: 24px;
+      height: 24px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: #9CA3AF;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+    .calendar-popover-edit:hover {
+      background: #F3F4F6;
+      color: #4B5563;
+    }
     .calendar-popover-empty {
       min-height: 32px;
       display: flex;
@@ -6291,7 +6330,7 @@
     .notion-multiday-bar {
       position: absolute;
       z-index: 12;
-      height: 24px;
+      height: 23px;
       min-width: 2px;
       display: flex;
       align-items: center;
@@ -6305,7 +6344,8 @@
       font-weight: 750;
       line-height: 1;
       text-align: left;
-      pointer-events: none;
+      cursor: pointer;
+      touch-action: manipulation;
     }
     .notion-multiday-bar.period-continue {
       border-left-width: 0;
@@ -6322,6 +6362,23 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    .notion-multiday-bar.completed span {
+      text-decoration: line-through;
+      opacity: 0.55;
+    }
+    .notion-multiday-edit {
+      display: grid;
+      width: 16px;
+      height: 16px;
+      flex: 0 0 16px;
+      margin-left: auto;
+      place-items: center;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
     }
     .records-report-shell {
       width: min(1240px, 100%);
