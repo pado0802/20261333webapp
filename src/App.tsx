@@ -238,6 +238,8 @@ function isCalendarMemoRecord(
             (!("endDate" in item) || typeof item.endDate === "string") &&
             (!("date" in item) || typeof item.date === "string") &&
             (!("completed" in item) || typeof item.completed === "boolean") &&
+            (!("periodEnabled" in item) ||
+              typeof item.periodEnabled === "boolean") &&
             (!("accentColor" in item) || typeof item.accentColor === "string"),
         ),
     )
@@ -255,6 +257,7 @@ function normalizeCalendarMemoRecord(
         startDate: item.startDate ?? item.date ?? date,
         endDate: item.endDate ?? item.date ?? date,
         completed: item.completed ?? false,
+        periodEnabled: item.periodEnabled ?? false,
         color:
           item.color && item.color !== "#111318"
             ? item.color
@@ -1372,6 +1375,7 @@ function App() {
     endDate: string;
     text: string;
     completed: boolean;
+    periodEnabled: boolean;
     color: string;
     accentColor: string;
   }) {

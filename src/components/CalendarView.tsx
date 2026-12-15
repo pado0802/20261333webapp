@@ -7,6 +7,7 @@ export type CalendarMemo = {
   id: string;
   startDate?: string;
   endDate?: string;
+  periodEnabled?: boolean;
   date?: string;
   text: string;
   completed?: boolean;
@@ -21,6 +22,7 @@ export type ScheduleItem = {
   endDate: string;
   text: string;
   completed: boolean;
+  periodEnabled: boolean;
   color: string;
   accentColor: string;
 };
@@ -61,6 +63,7 @@ function normalizeSchedule(item: CalendarMemo): ScheduleItem {
     endDate: item.endDate ?? date,
     text: item.text,
     completed: item.completed ?? false,
+    periodEnabled: item.periodEnabled ?? false,
     color: item.color && item.color !== "#111318"
       ? item.color
       : item.highlight && item.highlight !== "transparent"
@@ -155,7 +158,11 @@ export function CalendarView({
   const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
   const weekCount = totalCells / 7;
   const multidayBars = allSchedules
-    .filter((item) => item.startDate !== item.endDate)
+    .filter(
+      (item) =>
+        item.periodEnabled &&
+        item.startDate !== item.endDate,
+    )
     .flatMap((item) => {
       const bars: Array<{
         id: string;
@@ -262,6 +269,7 @@ export function CalendarView({
       endDate,
       text: draft.trim(),
       completed: false,
+      periodEnabled,
       color,
       accentColor,
     });
@@ -293,7 +301,10 @@ export function CalendarView({
       cellDate.getDate(),
     );
     const schedules = allSchedules.filter(
-      (item) => date >= item.startDate && date <= item.endDate,
+      (item) =>
+        !item.periodEnabled &&
+        date >= item.startDate &&
+        date <= item.endDate,
     );
     const holiday = holidays[date];
 
@@ -507,6 +518,12 @@ export function CalendarView({
                   onChange={(event) => setDraft(event.target.value)}
                   onFocus={() => setInputFocused(true)}
                   onBlur={() => setInputFocused(false)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      event.currentTarget.form?.requestSubmit();
+                    }
+                  }}
                   placeholder="일정·메모 입력 후 Enter..."
                   maxLength={50}
                   autoFocus
@@ -560,7 +577,11 @@ export function CalendarView({
             </form>
             <div className="calendar-popover-checklist">
               {allSchedules
-                .filter((item) => composerDate >= item.startDate && composerDate <= item.endDate)
+                .filter(
+                  (item) =>
+                    composerDate >= item.startDate &&
+                    composerDate <= item.endDate,
+                )
                 .map((item) => (
                   <div className="calendar-popover-check-row" key={item.id}>
                     <button
