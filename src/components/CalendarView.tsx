@@ -93,7 +93,7 @@ export function CalendarView({
   const firstDay = monthDate.getDay();
   const daysInMonth = new Date(year, monthNumber, 0).getDate();
   const previousMonthDays = new Date(year, monthNumber - 1, 0).getDate();
-  const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+  const totalCells = 42;
   const selectedMemos = memosByDate[selectedDate] ?? [];
 
   function submitMemo(event: FormEvent<HTMLFormElement>) {
