@@ -5857,6 +5857,9 @@
       gap: 3px;
       min-width: 0;
     }
+    #view-calendar .notion-day-cell.has-period-bar .notion-schedule-list {
+      padding-top: 28px;
+    }
     .notion-schedule-bar {
       width: 100%;
       min-width: 0;
@@ -6014,18 +6017,31 @@
     }
     .calendar-period-options {
       max-height: 0;
-      display: flex;
+      position: relative;
+      display: block;
       align-items: center;
-      justify-content: flex-start;
-      padding-left: 36px;
+      justify-content: initial;
+      padding: 0;
+      width: 100%;
+      height: 0;
       gap: 9px;
-      overflow: hidden;
+      overflow: visible;
       opacity: 0;
       transition: max-height 0.18s ease, opacity 0.16s ease;
     }
     .calendar-period-options.open {
-      max-height: 36px;
+      max-height: 30px;
+      height: 24px;
       opacity: 1;
+      margin-top: 8px;
+    }
+    .calendar-period-line {
+      width: 230px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0 0 0 16px;
     }
     .calendar-period-check,
     .calendar-period-end {
@@ -6037,13 +6053,19 @@
       font-weight: 700;
       white-space: nowrap;
     }
+    .calendar-period-check {
+      position: static;
+      transform: none;
+    }
     .calendar-period-end {
+      position: static;
+      transform: none;
       gap: 12px;
       animation: periodEndIn 0.16s ease-out;
     }
     @keyframes periodEndIn {
-      from { opacity: 0; transform: translateX(-4px); }
-      to { opacity: 1; transform: translateX(0); }
+      from { opacity: 0; margin-left: -6px; }
+      to { opacity: 1; margin-left: 0; }
     }
     .calendar-period-check input {
       width: 14px;
@@ -6052,10 +6074,11 @@
       accent-color: var(--accent-color);
     }
     .calendar-period-end input {
-      height: 28px;
-      min-width: 118px;
-      border: 1px solid #E5E7EB;
-      border-radius: 7px;
+      height: 30px;
+      width: 92px;
+      min-width: 92px;
+      border: 0;
+      border-radius: 0;
       background: #FFFFFF;
       color: #26272A;
       padding: 0 6px;
@@ -6065,6 +6088,19 @@
     .calendar-period-end input:disabled {
       opacity: 0.45;
       cursor: not-allowed;
+    }
+    .calendar-period-end-box {
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      border: 1px solid #E5E7EB;
+      border-radius: 7px;
+      background: #FFFFFF;
+      padding: 0 4px;
+      color: #6B7280;
+      font-size: 0.66rem;
     }
     .notion-color-menu {
       position: absolute;
@@ -6108,7 +6144,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 10px 0 12px;
+      padding: 0 16px;
       border-bottom: 1px solid #E5E7EB;
       font-size: 0.82rem;
       font-weight: 800;
@@ -6134,8 +6170,8 @@
     }
     .calendar-popover-form {
       display: grid;
-      gap: 8px;
-      padding: 10px 12px 5px;
+      gap: 1px;
+      padding: 12px 16px 4px;
       border-bottom: 1px solid #E5E7EB;
     }
     .calendar-popover-input-row {
@@ -6195,7 +6231,7 @@
     .calendar-popover-checklist {
       display: grid;
       gap: 3px;
-      padding: 4px 12px 10px;
+      padding: 0 16px 4px;
     }
     .calendar-popover-check-row {
       min-height: 32px;
@@ -6252,13 +6288,40 @@
       color: #9CA3AF;
       font-size: 0.68rem;
     }
-    .notion-multiday-line {
+    .notion-multiday-bar {
       position: absolute;
       z-index: 12;
-      height: 2px;
+      height: 24px;
       min-width: 2px;
-      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow: hidden;
+      border: 0;
+      border-left: 3px solid;
+      border-radius: 5px;
+      padding: 3px 6px;
+      font-size: 0.68rem;
+      font-weight: 750;
+      line-height: 1;
+      text-align: left;
       pointer-events: none;
+    }
+    .notion-multiday-bar.period-continue {
+      border-left-width: 0;
+      border-radius: 0;
+    }
+    .notion-multiday-bar.period-start {
+      border-radius: 5px 2px 2px 5px;
+    }
+    .notion-multiday-bar.period-end {
+      border-radius: 2px 5px 5px 2px;
+    }
+    .notion-multiday-bar span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .records-report-shell {
       width: min(1240px, 100%);

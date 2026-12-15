@@ -55,6 +55,11 @@ function dateKey(year: number, month: number, day: number) {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+function parseLocalDate(date: string) {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
 function normalizeSchedule(item: CalendarMemo): ScheduleItem {
   const date = item.startDate ?? item.date ?? "";
   return {
@@ -92,7 +97,6 @@ export function CalendarView({
   const [colorOpen, setColorOpen] = useState(false);
   const [selectedColorIndex, setSelectedColorIndex] = useState(0);
   const [periodEnabled, setPeriodEnabled] = useState(false);
-  const [inputFocused, setInputFocused] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
   const [year, monthNumber] = month.split("-").map(Number);
   const holidays = useKoreanHolidays(year);
@@ -171,6 +175,10 @@ export function CalendarView({
         top: string;
         color: string;
         accentColor: string;
+        text: string;
+        startsHere: boolean;
+        endsHere: boolean;
+        weekIndex: number;
       }> = [];
 
       for (let week = 0; week < weekCount; week += 1) {
@@ -190,8 +198,8 @@ export function CalendarView({
 
         const visibleStart = item.startDate > weekStartKey ? item.startDate : weekStartKey;
         const visibleEnd = item.endDate < weekEndKey ? item.endDate : weekEndKey;
-        const startDate = new Date(`${visibleStart}T12:00:00`);
-        const endDate = new Date(`${visibleEnd}T12:00:00`);
+        const startDate = parseLocalDate(visibleStart);
+        const endDate = parseLocalDate(visibleEnd);
         const startColumn = Math.round(
           (startDate.getTime() - weekStart.getTime()) / 86400000,
         );
@@ -204,9 +212,13 @@ export function CalendarView({
           id: `${item.id}-${week}`,
           left: `${(startColumn / 7) * 100}%`,
           width: `${((endColumn - startColumn + 1) / 7) * 100}%`,
-          top: `calc(${((week + 1) * 100) / weekCount}% - 6px)`,
+          top: `calc(${(week * 100) / weekCount}% + 34px)`,
           color: item.color,
           accentColor: item.accentColor,
+          text: item.text,
+          startsHere: visibleStart === item.startDate,
+          endsHere: visibleEnd === item.endDate,
+          weekIndex: week,
         });
       }
       return bars;
@@ -250,7 +262,6 @@ export function CalendarView({
     setDraft("");
     setDraftEndDate(date);
     setPeriodEnabled(false);
-    setInputFocused(false);
     setComposerDate(date);
     setColorOpen(false);
   }
@@ -276,7 +287,6 @@ export function CalendarView({
     setDraft("");
     setDraftEndDate(composerDate);
     setPeriodEnabled(false);
-    setInputFocused(false);
     setColorOpen(false);
     setComposerDate(null);
   }
@@ -307,6 +317,8 @@ export function CalendarView({
         date <= item.endDate,
     );
     const holiday = holidays[date];
+    const weekIndex = Math.floor(index / 7);
+    const hasPeriodBar = multidayBars.some((bar) => bar.weekIndex === weekIndex);
 
     return (
       <div
@@ -317,6 +329,7 @@ export function CalendarView({
           date === today ? "today-cell" : "",
           composerDate === date ? "selected-cell" : "",
           holiday ? "holiday-cell" : "",
+          hasPeriodBar ? "has-period-bar" : "",
         ].filter(Boolean).join(" ")}
         role={isOtherMonth ? undefined : "button"}
         tabIndex={isOtherMonth ? -1 : 0}
@@ -459,16 +472,23 @@ export function CalendarView({
         {multidayBars.map((bar) => (
           <div
             key={bar.id}
-            className="notion-multiday-line"
-            title="기간 일정"
+            className={[
+              "notion-multiday-bar",
+              bar.startsHere ? "period-start" : "period-continue",
+              bar.endsHere ? "period-end" : "",
+            ].filter(Boolean).join(" ")}
+            title={bar.text}
             style={{
               left: bar.left,
               width: bar.width,
               top: bar.top,
-              background: bar.accentColor,
-              boxShadow: `0 0 0 1px ${bar.color}`,
+              background: bar.color,
+              borderColor: bar.accentColor,
+              color: bar.accentColor,
             }}
-          />
+          >
+            {bar.startsHere && <span>{bar.text}</span>}
+          </div>
         ))}
       </div>
       {composerDate &&
@@ -516,8 +536,6 @@ export function CalendarView({
                   className="calendar-popover-input"
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
-                  onFocus={() => setInputFocused(true)}
-                  onBlur={() => setInputFocused(false)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter") {
                       event.preventDefault();
@@ -526,35 +544,42 @@ export function CalendarView({
                   }}
                   placeholder="일정·메모 입력 후 Enter..."
                   maxLength={50}
-                  autoFocus
                   aria-label="일정·메모 입력"
                 />
-                <button type="submit" className="calendar-popover-plus" aria-label="일정 추가">
+                <button
+                  type="submit"
+                  className="calendar-popover-plus"
+                  aria-label="일정 추가"
+                >
                   <Plus size={16} strokeWidth={1.75} />
                 </button>
               </div>
-              <div
-                className={`calendar-period-options${draft.trim() || inputFocused || periodEnabled ? " open" : ""}`}
-              >
-                <label className="calendar-period-check">
-                  <input
-                    type="checkbox"
-                    checked={periodEnabled}
-                    onChange={(event) => setPeriodEnabled(event.target.checked)}
-                  />
-                  <span>기간선 설정</span>
-                </label>
-                {periodEnabled && (
-                  <label className="calendar-period-end">
-                    <span>→</span>
+              <div className="calendar-period-options open">
+                <div className="calendar-period-line">
+                  <label className="calendar-period-check">
                     <input
-                      type="date"
-                      value={draftEndDate}
-                      min={composerDate ?? undefined}
-                      onChange={(event) => setDraftEndDate(event.target.value)}
+                      type="checkbox"
+                      checked={periodEnabled}
+                      onChange={(event) => setPeriodEnabled(event.target.checked)}
                     />
+                    <span>마감선 선택</span>
                   </label>
-                )}
+                  {periodEnabled && (
+                    <label className="calendar-period-end">
+                      <span>→</span>
+                      <span className="calendar-period-end-box">
+                        <span aria-hidden="true">~</span>
+                        <input
+                          type="date"
+                          value={draftEndDate}
+                          min={composerDate ?? undefined}
+                          onChange={(event) => setDraftEndDate(event.target.value)}
+                          aria-label="마감일"
+                        />
+                      </span>
+                    </label>
+                  )}
+                </div>
               </div>
               <div className={`calendar-color-accordion${colorOpen ? " open" : ""}`} aria-hidden={!colorOpen}>
                 <div className="calendar-color-palette">
