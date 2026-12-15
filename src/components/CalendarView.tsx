@@ -516,7 +516,9 @@ export function CalendarView({
                   <Plus size={16} strokeWidth={1.75} />
                 </button>
               </div>
-              <div className={`calendar-period-options${draft.trim() || inputFocused ? " open" : ""}`}>
+              <div
+                className={`calendar-period-options${draft.trim() || inputFocused || periodEnabled ? " open" : ""}`}
+              >
                 <label className="calendar-period-check">
                   <input
                     type="checkbox"

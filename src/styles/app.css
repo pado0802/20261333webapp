@@ -6016,6 +6016,7 @@
       max-height: 0;
       display: flex;
       align-items: center;
+      justify-content: center;
       gap: 9px;
       overflow: hidden;
       opacity: 0;
@@ -6133,7 +6134,7 @@
     .calendar-popover-form {
       display: grid;
       gap: 8px;
-      padding: 10px 12px;
+      padding: 10px 12px 5px;
       border-bottom: 1px solid #E5E7EB;
     }
     .calendar-popover-input-row {
@@ -6193,7 +6194,7 @@
     .calendar-popover-checklist {
       display: grid;
       gap: 3px;
-      padding: 8px 12px 10px;
+      padding: 4px 12px 10px;
     }
     .calendar-popover-check-row {
       min-height: 32px;
