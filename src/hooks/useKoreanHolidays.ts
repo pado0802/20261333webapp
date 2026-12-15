@@ -6,100 +6,46 @@ type HolidayMap = Record<string, string>;
 const holidayCache = new Map<number, HolidayMap>();
 const holidayRequests = new Map<number, Promise<HolidayMap>>();
 
-const GOOGLE_KOREA_HOLIDAYS_URL =
-  "https://calendar.google.com/calendar/ical/ko.south_korea%23holiday%40group.v.calendar.google.com/public/basic.ics";
+const NAGER_KOREA_HOLIDAYS_URL =
+  "https://date.nager.at/api/v3/PublicHolidays";
 
-function unfoldIcsLines(text: string) {
-  return text
-    .replace(/\r\n[ \t]/g, "")
-    .replace(/\r\n/g, "\n")
-    .split("\n");
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
-function unescapeIcsText(text: string) {
-  return text
-    .replace(/\\n/gi, " ")
-    .replace(/\\,/g, ",")
-    .replace(/\\;/g, ";")
-    .replace(/\\\\/g, "\\")
-    .trim();
-}
-
-function isPublicHolidayName(name: string) {
-  if (
-    name.includes("이브") ||
-    name.includes("식목일") ||
-    name.includes("어버이날") ||
-    name.includes("스승의날") ||
-    name.includes("국군의날") ||
-    name.includes("섣달") ||
-    name.includes("국민주권")
-  ) {
-    return false;
-  }
-
-  return [
-    "신정",
-    "새해",
-    "설날",
-    "삼일절",
-    "노동절",
-    "어린이날",
-    "부처님오신날",
-    "현충일",
-    "제헌절",
-    "광복절",
-    "추석",
-    "개천절",
-    "한글날",
-    "기독탄신일",
-    "크리스마스",
-    "지방선거",
-  ].some((keyword) => name.includes(keyword));
-}
-
-function normalizeHolidayName(name: string) {
-  if (name.includes("새해")) return "신정";
-  if (name.includes("삼일절")) return "3·1절";
-  if (name.includes("크리스마스")) return "기독탄신일";
-  if (name.includes("쉬는 날")) return name.replace("쉬는 날 ", "");
+function normalizeName(name: string) {
+  if (name === "새해") return "신정";
+  if (name === "Lunar New Year") return "설날";
+  if (name.includes("Independence Movement")) return "3·1절";
+  if (name.includes("Labour")) return "노동절";
+  if (name.includes("Children")) return "어린이날";
+  if (name.includes("Buddha")) return "부처님 오신 날";
+  if (name.includes("Memorial")) return "현충일";
+  if (name.includes("Constitution")) return "제헌절";
+  if (name.includes("Liberation")) return "광복절";
+  if (name.includes("Chuseok")) return "추석";
+  if (name.includes("National Foundation")) return "개천절";
+  if (name.includes("Hangul")) return "한글날";
+  if (name.includes("Christmas")) return "기독탄신일";
   return name;
 }
 
-function parseGoogleKoreaHolidays(text: string, year: number): HolidayMap {
-  const holidays: HolidayMap = {};
-  let currentDate = "";
-  let currentSummary = "";
+function addFixedKoreanHolidays(holidays: HolidayMap, year: number) {
+  const fixed = [
+    ["01-01", "신정"],
+    ["03-01", "3·1절"],
+    ["05-05", "어린이날"],
+    ["06-06", "현충일"],
+    ["07-17", "제헌절"],
+    ["08-15", "광복절"],
+    ["10-03", "개천절"],
+    ["10-09", "한글날"],
+    ["12-25", "기독탄신일"],
+  ] as const;
 
-  for (const line of unfoldIcsLines(text)) {
-    if (line === "BEGIN:VEVENT") {
-      currentDate = "";
-      currentSummary = "";
-      continue;
-    }
-    if (line === "END:VEVENT") {
-      if (
-        currentDate.startsWith(`${year}-`) &&
-        currentSummary &&
-        isPublicHolidayName(currentSummary)
-      ) {
-        holidays[currentDate] = normalizeHolidayName(currentSummary);
-      }
-      continue;
-    }
-    if (line.startsWith("DTSTART")) {
-      const rawDate = line.split(":").at(-1)?.trim();
-      if (/^\d{8}$/.test(rawDate ?? "")) {
-        currentDate =
-          `${rawDate!.slice(0, 4)}-${rawDate!.slice(4, 6)}-${rawDate!.slice(6, 8)}`;
-      }
-    }
-    if (line.startsWith("SUMMARY")) {
-      currentSummary = unescapeIcsText(line.split(":").slice(1).join(":"));
-    }
+  for (const [monthDay, name] of fixed) {
+    holidays[`${year}-${monthDay}`] = name;
   }
-
-  return holidays;
 }
 
 function loadHolidays(year: number): Promise<HolidayMap> {
@@ -109,15 +55,37 @@ function loadHolidays(year: number): Promise<HolidayMap> {
   const pending = holidayRequests.get(year);
   if (pending) return pending;
 
-  const request = fetch(GOOGLE_KOREA_HOLIDAYS_URL)
+  const request = fetch(`${NAGER_KOREA_HOLIDAYS_URL}/${year}/KR`)
     .then(async (response) => {
       if (!response.ok) {
         throw new Error(`Failed to load Korean holidays: ${response.status}`);
       }
-      const holidays = parseGoogleKoreaHolidays(await response.text(), year);
-      if (Object.keys(holidays).length === 0) {
-        throw new Error("Korean holidays response was empty");
+
+      const result: unknown = await response.json();
+      if (!Array.isArray(result)) {
+        throw new Error("Korean holidays response was not a list");
       }
+
+      const holidays: HolidayMap = {};
+
+      for (const item of result) {
+        if (!isRecord(item) || typeof item.date !== "string") continue;
+        const types = item.types;
+        if (
+          Array.isArray(types) &&
+          types.length > 0 &&
+          !types.includes("Public")
+        ) {
+          continue;
+        }
+
+        const localName =
+          typeof item.localName === "string" ? item.localName : "";
+        const name = normalizeName(localName);
+        if (name) holidays[item.date] = name;
+      }
+
+      addFixedKoreanHolidays(holidays, year);
       holidayCache.set(year, holidays);
       return holidays;
     })
