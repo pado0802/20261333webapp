@@ -214,7 +214,6 @@ export function FocusTimerWidget({
     if (!dialog.open) dialog.showModal();
     window.requestAnimationFrame(() => {
       timerInputRef.current?.focus();
-      timerInputRef.current?.select();
     });
   }
 
@@ -229,7 +228,7 @@ export function FocusTimerWidget({
   function saveTimerSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const minutes = Number(timerDraft);
-    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180) return;
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 9999) return;
     onTimerMinutesChange(minutes);
     timerSettingsRef.current?.close();
     onToggleSession(minutes);
@@ -404,32 +403,37 @@ export function FocusTimerWidget({
             타이머 시간 설정
           </h2>
           <div className="focus-timer-input-shell">
-            <input
-              ref={timerInputRef}
-              id="focus-timer-minutes"
-              type="number"
-              inputMode="numeric"
-              enterKeyHint="done"
-              min={1}
-              max={180}
-              step={1}
-              value={timerDraft}
-              onChange={(event) => setTimerDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  timerSettingsRef.current?.close();
-                }
-              }}
-              required
-            />
-            <span className="focus-timer-input-unit" aria-hidden="true">분</span>
+            <div className="focus-timer-value-row">
+              <input
+                ref={timerInputRef}
+                id="focus-timer-minutes"
+                type="number"
+                inputMode="numeric"
+                enterKeyHint="done"
+                min={1}
+                max={9999}
+                step={1}
+                value={timerDraft}
+                style={{
+                  width: `${Math.max(1, String(timerDraft).replace(/[^0-9]/g, "").length) * 1.05}em`,
+                }}
+                onChange={(event) => setTimerDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    timerSettingsRef.current?.close();
+                  }
+                }}
+                required
+              />
+              <span className="focus-timer-input-unit" aria-hidden="true">분</span>
+            </div>
             <div className="focus-timer-stepper" aria-label="타이머 시간 조절">
               <button
                 type="button"
                 aria-label="시간 증가"
                 onClick={() => {
-                  const next = Math.min(180, (Number(timerDraft) || 1) + 1);
+                  const next = Math.min(9999, (Number(timerDraft) || 1) + 1);
                   setTimerDraft(String(next));
                 }}
               >

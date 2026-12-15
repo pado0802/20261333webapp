@@ -2892,6 +2892,12 @@
     .focus-timer-input-shell {
       position: relative;
       width: 100%;
+      height: 68px;
+      border: 1.5px solid var(--border-subtle);
+      border-radius: 12px;
+      background: #FFFFFF;
+      overflow: visible;
+      box-sizing: border-box;
     }
     .today-goal-input-unit,
     .focus-timer-input-unit {
@@ -2911,10 +2917,10 @@
     }
     .focus-timer-stepper {
       position: absolute;
-      right: 14px;
+      right: 16px;
       top: 50%;
       width: 32px;
-      height: 58px;
+      height: 48px;
       transform: translateY(-50%);
       display: grid;
       grid-template-rows: 1fr 1fr;
@@ -2923,7 +2929,7 @@
     .focus-timer-stepper button {
       width: 32px;
       min-height: 0;
-      height: 28px;
+      height: 23px;
       display: grid;
       place-items: center;
       padding: 0;
@@ -3452,28 +3458,51 @@
     }
     .focus-timer-settings-form input {
       width: 100%;
-      min-height: 84px;
-      padding: 0 104px 0 38px;
+      min-height: 68px;
+      height: 68px;
+      padding: 0;
       border: 1.5px solid var(--border-subtle);
       border-radius: 12px;
       background: rgba(var(--card-rgb), 0.92);
       color: var(--text-main);
       font: inherit;
-      font-size: 2.2rem;
+      font-size: 2rem;
       font-weight: 800;
       outline: none;
       box-sizing: border-box;
     }
+    .focus-timer-value-row {
+      position: absolute;
+      left: 40px;
+      top: 50%;
+      height: 68px;
+      display: flex;
+      align-items: center;
+      transform: translateY(-50%);
+    }
+    .focus-timer-value-row input {
+      height: 66px;
+      min-height: 66px;
+      max-width: 170px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      padding: 0;
+      text-align: left;
+      line-height: 68px;
+      caret-color: var(--text-main);
+    }
     .focus-timer-settings-form input:focus {
-      border-color: var(--accent-color);
-      box-shadow: 0 0 0 3px
-        color-mix(in srgb, var(--accent-color) 14%, transparent);
+      border: 0;
+      box-shadow: none;
     }
     .focus-timer-input-unit {
-      position: absolute;
-      right: 64px;
-      top: 50%;
-      transform: translateY(-50%);
+      position: relative;
+      left: auto;
+      top: auto;
+      transform: none;
+      margin-left: 8px;
       color: var(--text-sub);
       font-size: 0.9rem;
       font-weight: 800;
@@ -3483,10 +3512,11 @@
       display: flex;
       justify-content: flex-end;
       gap: 10px;
-      margin-top: 24px;
+      margin-top: 14px;
     }
     .focus-timer-settings-actions button {
-      min-height: 40px;
+      min-width: 96px;
+      min-height: 48px;
       padding: 0 16px;
       border: 1px solid var(--border-subtle);
       border-radius: 10px;
@@ -3496,6 +3526,11 @@
       font-size: 0.8rem;
       font-weight: 700;
       cursor: pointer;
+    }
+    .focus-timer-settings-actions button:not(.primary) {
+      background: #F3F4F6;
+      border-color: #E5E7EB;
+      color: #4B5563;
     }
     .focus-timer-settings-actions button.primary {
       border-color: var(--accent-color);
