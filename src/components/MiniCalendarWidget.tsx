@@ -138,17 +138,21 @@ export function MiniCalendarWidget({
               title={memo.text}
               style={{
                 color:
-                  memo.color && memo.color !== "#111318"
+                  memo.accentColor ??
+                  (memo.color && memo.color !== "#111318"
                     ? memo.color
-                    : "var(--text-main)",
+                    : "var(--text-main)"),
                 background:
                   memo.highlight && memo.highlight !== "transparent"
                     ? memo.highlight
-                    : "rgba(var(--card-rgb), 0.55)",
+                    : memo.color && memo.color !== "#111318"
+                      ? memo.color
+                      : "rgba(var(--card-rgb), 0.55)",
                 borderLeftColor:
-                  memo.color && memo.color !== "#111318"
+                  memo.accentColor ??
+                  (memo.color && memo.color !== "#111318"
                     ? memo.color
-                    : "var(--accent-color)",
+                    : "var(--accent-color)"),
               }}
             >
               <span>{memo.text}</span>

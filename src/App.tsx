@@ -2857,7 +2857,7 @@ function App() {
                       )}
                     </div>
                     {(widget.id === "calendar"
-                      ? (["r"] as const)
+                      ? (["tr", "r", "b"] as const)
                       : (["tr", "r", "t", "b"] as const)
                     ).map((direction) => (
                       <span

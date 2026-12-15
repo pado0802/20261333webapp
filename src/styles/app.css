@@ -5943,8 +5943,9 @@
       border-left: 3px solid;
       border-radius: 5px;
       font: inherit;
-      font-size: clamp(0.58rem, 0.65vw, 0.72rem);
-      font-weight: 750;
+      font-size: calc(0.68rem * var(--font-scale));
+      font-weight: 700;
+      line-height: 1.35;
       text-align: left;
       cursor: pointer;
       overflow: hidden;
@@ -6411,9 +6412,9 @@
       border-left: 3px solid;
       border-radius: 5px;
       padding: 3px 6px;
-      font-size: 0.68rem;
-      font-weight: 750;
-      line-height: 1;
+      font-size: calc(0.68rem * var(--font-scale));
+      font-weight: 700;
+      line-height: 1.35;
       text-align: left;
       cursor: pointer;
       touch-action: manipulation;
