@@ -85,6 +85,12 @@ type WidgetLayout = {
   zIndex: number;
 };
 
+type WidgetLayoutStateAction =
+  | Record<WidgetId, WidgetLayout>
+  | ((previous: Record<WidgetId, WidgetLayout>) => Record<WidgetId, WidgetLayout>);
+
+type MobileNavGroup = "decorate" | "tools";
+
 type WidgetPointerAction = {
   mode: "drag" | "resize";
   id: WidgetId;
@@ -137,6 +143,7 @@ type BackupData = {
   fontFamily: string;
   plannerWidgets: PlannerWidgets;
   widgets: Record<WidgetId, WidgetLayout>;
+  mobileWidgets?: Record<WidgetId, WidgetLayout>;
   sidebarCollapsed: boolean;
   titleScale?: number;
   alarms: Alarm[];
@@ -535,6 +542,7 @@ function isAppBackup(value: unknown): value is AppBackup {
     typeof data.fontFamily === "string" &&
     isPlannerWidgets(data.plannerWidgets) &&
     isWidgetLayouts(data.widgets) &&
+    (!("mobileWidgets" in data) || isWidgetLayouts(data.mobileWidgets)) &&
     typeof data.sidebarCollapsed === "boolean" &&
     (!("titleScale" in data) ||
       (typeof data.titleScale === "number" &&
@@ -565,6 +573,30 @@ const INITIAL_WIDGETS: Record<WidgetId, WidgetLayout> = {
   music: { id: "music", title: "MUSIC PLAYER", x: 12, y: 396, w: 310, h: 360, baseW: 310, baseH: 360, visible: true, minimized: false, hero: false, zIndex: 17 },
   room: { id: "room", title: "STUDY ROOM", x: 484, y: 396, w: 310, h: 164, baseW: 310, baseH: 164, visible: false, minimized: false, hero: false, zIndex: 18 },
 };
+
+function constrainWidgetToViewport(
+  widget: WidgetLayout,
+  width: number,
+  height: number,
+  inset: number,
+): WidgetLayout {
+  if (width <= 0 || height <= 0) return widget;
+
+  const maxWidth = Math.max(1, width - inset * 2);
+  const maxHeight = Math.max(1, height - inset * 2);
+  const w = Math.max(1, Math.min(widget.w, maxWidth));
+  const h = Math.max(1, Math.min(widget.h, maxHeight));
+  const maxX = Math.max(inset, width - inset - w);
+  const maxY = Math.max(inset, height - inset - h);
+
+  return {
+    ...widget,
+    x: Math.min(maxX, Math.max(inset, widget.x)),
+    y: Math.min(maxY, Math.max(inset, widget.y)),
+    w,
+    h,
+  };
+}
 
 function subjectStatsHeightForCount(count: number) {
   return Math.min(400, 205 + count * 52);
@@ -727,7 +759,11 @@ function App() {
   const boardRef = useRef<HTMLDivElement>(null);
   const workspaceStageRef = useRef<HTMLElement | null>(null);
   const sidebarStickerLayerRef = useRef<HTMLDivElement>(null);
+  const mobileNavRef = useRef<HTMLElement>(null);
   const widgetPointerActionRef = useRef<WidgetPointerAction | null>(null);
+  const widgetPointerFrameRef = useRef<number | null>(null);
+  const pendingWidgetPointerRef = useRef<{ clientX: number; clientY: number } | null>(null);
+  const desktopViewportScrollRef = useRef({ left: 0, top: 0 });
   const subjectStatsAutoFitEnabledRef = useRef(true);
   const titleResizeActionRef = useRef<{
     pointerId: number;
@@ -776,6 +812,9 @@ function App() {
     width: 0,
     height: 0,
   });
+  const [isMobileLayout, setIsMobileLayout] = useState(() =>
+    window.matchMedia("(max-width: 600px)").matches,
+  );
   const [savedDecorations, setSavedDecorations] = useState<
     SavedDecorationPreset[]
   >([]);
@@ -818,14 +857,31 @@ function App() {
     memo: true,
     music: true,
   });
-  const [widgets, setWidgets] = useState<Record<WidgetId, WidgetLayout>>(
-    INITIAL_WIDGETS,
-  );
+  const [desktopWidgets, setDesktopWidgets] =
+    useState<Record<WidgetId, WidgetLayout>>(INITIAL_WIDGETS);
+  const [mobileWidgets, setMobileWidgets] =
+    useState<Record<WidgetId, WidgetLayout> | null>(null);
+  const widgets = isMobileLayout
+    ? mobileWidgets ?? desktopWidgets
+    : desktopWidgets;
+  const setWidgets = (update: WidgetLayoutStateAction) => {
+    if (isMobileLayout) {
+      setMobileWidgets((current) => {
+        const base = current ?? desktopWidgets;
+        return typeof update === "function" ? update(base) : update;
+      });
+    } else {
+      setDesktopWidgets(update);
+    }
+  };
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [studioTitle, setStudioTitle] = useState("DE : LOG");
   const [titleScale, setTitleScale] = useState(1);
   const [titleResizeActive, setTitleResizeActive] = useState(false);
+  const [dragInteractionActive, setDragInteractionActive] = useState(false);
   const [paneNotice, setPaneNotice] = useState<string | null>(null);
+  const [openMobileNavGroup, setOpenMobileNavGroup] =
+    useState<MobileNavGroup | null>(null);
   const [displayedPaneNotice, setDisplayedPaneNotice] = useState(paneNotice);
   const [storageReady, setStorageReady] = useState(false);
   const [storageStatus, setStorageStatus] = useState<
@@ -833,6 +889,33 @@ function App() {
   >("loading");
   const [storageError, setStorageError] = useState("");
   const appReady = storageStatus !== "loading";
+
+  useEffect(() => {
+    if (!openMobileNavGroup) return;
+
+    const closeOnOutsidePointer = (event: globalThis.PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !mobileNavRef.current?.contains(event.target)
+      ) {
+        setOpenMobileNavGroup(null);
+      }
+    };
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") setOpenMobileNavGroup(null);
+    };
+
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [openMobileNavGroup]);
+
+  useEffect(() => {
+    if (!isMobileLayout) setOpenMobileNavGroup(null);
+  }, [isMobileLayout]);
 
   useEffect(() => {
     if (paneNotice !== null) {
@@ -854,23 +937,7 @@ function App() {
 
     const measureViewport = () => {
       const width = Math.ceil(stage.clientWidth);
-      const board = boardRef.current;
-      const boardTop = board?.getBoundingClientRect().top ?? 0;
-      const widgetBottom = board
-        ? Array.from(board.querySelectorAll<HTMLElement>(".widget-card")).reduce(
-            (bottom, widget) =>
-              Math.max(
-                bottom,
-                widget.getBoundingClientRect().bottom - boardTop,
-              ),
-            0,
-          )
-        : 0;
-      const height = Math.ceil(
-        window.matchMedia("(max-width: 768px)").matches
-          ? Math.max(stage.clientHeight, widgetBottom)
-          : stage.clientHeight,
-      );
+      const height = Math.ceil(stage.clientHeight);
       setWorkspaceViewportSize((previous) =>
         previous.width === width && previous.height === height
           ? previous
@@ -878,6 +945,24 @@ function App() {
       );
     };
 
+    const mobileBreakpoint = window.matchMedia("(max-width: 600px)");
+    let mobileMode = mobileBreakpoint.matches;
+    setIsMobileLayout(mobileMode);
+    const updateLayoutMode = () => {
+      const nextMobileMode = mobileBreakpoint.matches;
+      if (nextMobileMode === mobileMode) return;
+      mobileMode = nextMobileMode;
+      setIsMobileLayout(nextMobileMode);
+    };
+    const rememberDesktopScroll = () => {
+      if (mobileMode) return;
+      desktopViewportScrollRef.current = {
+        left: stage.scrollLeft,
+        top: stage.scrollTop,
+      };
+    };
+    mobileBreakpoint.addEventListener("change", updateLayoutMode);
+    stage.addEventListener("scroll", rememberDesktopScroll, { passive: true });
     measureViewport();
     const observer = new ResizeObserver(measureViewport);
     observer.observe(stage);
@@ -885,9 +970,20 @@ function App() {
     window.addEventListener("resize", measureViewport);
     return () => {
       observer.disconnect();
+      mobileBreakpoint.removeEventListener("change", updateLayoutMode);
+      stage.removeEventListener("scroll", rememberDesktopScroll);
       window.removeEventListener("resize", measureViewport);
     };
   }, [appReady]);
+
+  useEffect(() => {
+    const stage = workspaceStageRef.current;
+    if (!stage) return;
+    const position = isMobileLayout
+      ? { left: 0, top: 0 }
+      : desktopViewportScrollRef.current;
+    stage.scrollTo(position);
+  }, [isMobileLayout]);
 
   const hasSelectedPlacedItem = placedItems.some((item) => !item.locked);
   useEffect(() => {
@@ -1027,12 +1123,53 @@ function App() {
 
   const workspaceBaseWidth = workspaceViewportSize.width;
   const workspaceBaseHeight = workspaceViewportSize.height;
+  const widgetInset = isMobileLayout ? 4 : 0;
+  const layoutsForViewport = {
+    ...widgets,
+    memo: shouldAutoPositionSubjectMemo
+      ? { ...widgets.memo, y: subjectMemoTop }
+      : widgets.memo,
+  };
+  const maxWidgetRight = Math.max(
+    0,
+    ...Object.values(layoutsForViewport)
+      .filter((widget) => widget.id !== "room")
+      .map((widget) => widget.x + widget.w),
+    ...placedItems
+      .filter((item) => item.host === "board")
+      .map((item) => item.x + item.w),
+  );
+  const maxWidgetBottom = Math.max(
+    0,
+    ...Object.values(layoutsForViewport)
+      .filter((widget) => widget.id !== "room")
+      .map((widget) => widget.y + widget.h),
+    ...placedItems
+      .filter((item) => item.host === "board")
+      .map((item) => item.y + item.h),
+  );
   const workspaceMetrics = {
     originX: 0,
     originY: 0,
-    width: workspaceBaseWidth,
-    height: workspaceBaseHeight,
+    width: isMobileLayout
+      ? workspaceBaseWidth
+      : Math.max(workspaceBaseWidth, maxWidgetRight + 24),
+    height: isMobileLayout
+      ? workspaceBaseHeight
+      : Math.max(workspaceBaseHeight, maxWidgetBottom + 24),
   };
+  const renderedWidgets = Object.values(layoutsForViewport).reduce(
+    (result, widget) => {
+      result[widget.id] = constrainWidgetToViewport(
+        widget,
+        workspaceMetrics.width,
+        workspaceMetrics.height,
+        widgetInset,
+      );
+      return result;
+    },
+    {} as Record<WidgetId, WidgetLayout>,
+  );
 
   function finishSession(automatic = false) {
     if (!activeSession) return;
@@ -1831,10 +1968,25 @@ function App() {
   function changeWidgetVisibility(key: WidgetKey, visible: boolean) {
     setPlannerWidgets((previous) => ({ ...previous, [key]: visible }));
     const widgetId: WidgetId = key;
-    setWidgets((previous) => ({
+    const updateVisibility = (previous: Record<WidgetId, WidgetLayout>) => ({
       ...previous,
       [widgetId]: { ...previous[widgetId], visible },
-    }));
+    });
+    setDesktopWidgets(updateVisibility);
+    setMobileWidgets((previous) =>
+      previous ? updateVisibility(previous) : previous,
+    );
+  }
+
+  function setWidgetMinimized(id: WidgetId, minimized: boolean) {
+    const updateMinimized = (previous: Record<WidgetId, WidgetLayout>) => ({
+      ...previous,
+      [id]: { ...previous[id], minimized },
+    });
+    setDesktopWidgets(updateMinimized);
+    setMobileWidgets((previous) =>
+      previous ? updateMinimized(previous) : previous,
+    );
   }
 
   function applyLayoutPreset(preset: LayoutPreset) {
@@ -2100,7 +2252,8 @@ function App() {
 
   function resetWidgetLayout() {
     subjectStatsAutoFitEnabledRef.current = true;
-    setWidgets({ ...INITIAL_WIDGETS });
+    setDesktopWidgets({ ...INITIAL_WIDGETS });
+    setMobileWidgets(null);
     setPlannerWidgets({
       studyTime: true,
       focusSession: true,
@@ -2128,12 +2281,12 @@ function App() {
     mode: WidgetPointerAction["mode"],
     direction = "",
   ) {
+    if (isMobileLayout) return;
     if (event.button !== 0) return;
-    const widget = widgets[id];
-    const widgetElement = event.currentTarget.closest<HTMLElement>(".widget-card");
+    const widget = renderedWidgets[id];
     const renderedHeight =
       id === "subjectStats" && subjectStatsAutoFit
-        ? widgetElement?.getBoundingClientRect().height ?? subjectStatsDisplayHeight
+        ? subjectStatsDisplayHeight
         : widget.h;
     widgetPointerActionRef.current = {
       mode,
@@ -2141,20 +2294,20 @@ function App() {
       startX: event.clientX,
       startY: event.clientY,
       x: widget.x,
-      y:
-        id === "memo" && shouldAutoPositionSubjectMemo
-          ? subjectMemoTop
-          : widget.y,
+      y: widget.y,
       w: widget.w,
       h: renderedHeight,
       direction,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
+    setDragInteractionActive(true);
   }
 
-  function moveWidgetPointer(event: ReactPointerEvent<HTMLDivElement>) {
-    const action = widgetPointerActionRef.current;
-    if (!action) return;
+  function applyWidgetPointerPosition(
+    action: WidgetPointerAction,
+    clientX: number,
+    clientY: number,
+  ) {
     if (
       action.mode === "resize" &&
       action.id === "subjectStats" &&
@@ -2162,8 +2315,11 @@ function App() {
     ) {
       subjectStatsAutoFitEnabledRef.current = false;
     }
-    const deltaX = event.clientX - action.startX;
-    const deltaY = event.clientY - action.startY;
+    const deltaX = clientX - action.startX;
+    const deltaY = clientY - action.startY;
+    const inset = isMobileLayout ? 4 : 0;
+    const maxX = Math.max(inset, workspaceMetrics.width - inset - action.w);
+    const maxY = Math.max(inset, workspaceMetrics.height - inset - action.h);
     setWidgets((previous) => {
       const current = previous[action.id];
       if (action.mode === "drag") {
@@ -2171,32 +2327,47 @@ function App() {
           ...previous,
           [action.id]: {
             ...current,
-            x: Math.max(0, action.x + deltaX),
-            y: Math.max(0, action.y + deltaY),
+            x: Math.min(maxX, Math.max(inset, action.x + deltaX)),
+            y: Math.min(maxY, Math.max(inset, action.y + deltaY)),
           },
         };
       }
 
-      const width =
+      const maxWidth = Math.max(
+        1,
+        workspaceMetrics.width - inset - action.x,
+      );
+      const maxHeight = Math.max(
+        1,
+        workspaceMetrics.height - inset - action.y,
+      );
+      const width = Math.min(maxWidth,
         action.direction === "r" || action.direction === "tr"
           ? Math.max(195, action.w + deltaX)
-          : current.w;
-      const height =
+          : current.w,
+      );
+      const height = Math.min(maxHeight,
         action.direction === "t" || action.direction === "tr"
           ? Math.max(115, action.h - deltaY)
           : action.direction === "b"
             ? Math.max(115, action.h + deltaY)
-            : current.h;
-      const y =
+            : current.h,
+      );
+      const resizeMaxY = Math.max(
+        inset,
+        workspaceMetrics.height - inset - height,
+      );
+      const y = Math.min(resizeMaxY, Math.max(inset,
         action.direction === "t" || action.direction === "tr"
           ? action.y + (action.h - height)
-          : action.y;
+          : action.y,
+      ));
       return {
         ...previous,
         [action.id]: {
           ...current,
           x: action.x,
-          y: Math.max(0, y),
+          y,
           w: width,
           h: height,
         },
@@ -2204,7 +2375,37 @@ function App() {
     });
   }
 
+  function moveWidgetPointer(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!widgetPointerActionRef.current) return;
+    pendingWidgetPointerRef.current = {
+      clientX: event.clientX,
+      clientY: event.clientY,
+    };
+    if (widgetPointerFrameRef.current !== null) return;
+
+    widgetPointerFrameRef.current = window.requestAnimationFrame(() => {
+      widgetPointerFrameRef.current = null;
+      const action = widgetPointerActionRef.current;
+      const pending = pendingWidgetPointerRef.current;
+      pendingWidgetPointerRef.current = null;
+      if (action && pending) {
+        applyWidgetPointerPosition(action, pending.clientX, pending.clientY);
+      }
+    });
+  }
+
   function finishWidgetPointer() {
+    if (widgetPointerFrameRef.current !== null) {
+      window.cancelAnimationFrame(widgetPointerFrameRef.current);
+      widgetPointerFrameRef.current = null;
+    }
+    const action = widgetPointerActionRef.current;
+    const pending = pendingWidgetPointerRef.current;
+    if (action && pending) {
+      applyWidgetPointerPosition(action, pending.clientX, pending.clientY);
+    }
+    pendingWidgetPointerRef.current = null;
+    if (action) setDragInteractionActive(false);
     widgetPointerActionRef.current = null;
   }
 
@@ -2219,6 +2420,7 @@ function App() {
       scale: titleScale,
     };
     setTitleResizeActive(true);
+    setDragInteractionActive(true);
   }
 
   function moveTitleResize(event: ReactPointerEvent<HTMLButtonElement>) {
@@ -2234,6 +2436,7 @@ function App() {
     if (titleResizeActionRef.current?.pointerId === event.pointerId) {
       titleResizeActionRef.current = null;
       setTitleResizeActive(false);
+      setDragInteractionActive(false);
     }
   }
 
@@ -2282,7 +2485,8 @@ function App() {
         cardRadius,
         fontFamily,
         plannerWidgets,
-        widgets,
+        widgets: desktopWidgets,
+        ...(mobileWidgets ? { mobileWidgets } : {}),
         sidebarCollapsed,
         alarms: alarms.alarms,
         alarmSound: alarms.selectedSound,
@@ -2329,7 +2533,8 @@ function App() {
       cardRadius,
       fontFamily,
       plannerWidgets,
-      widgets,
+      desktopWidgets,
+      mobileWidgets,
       sidebarCollapsed,
       alarms.alarms,
       alarms.selectedSound,
@@ -2385,7 +2590,8 @@ function App() {
     setCardRadius(data.cardRadius);
     setFontFamily(data.fontFamily);
     setPlannerWidgets(data.plannerWidgets);
-    setWidgets(data.widgets);
+    setDesktopWidgets(data.widgets);
+    setMobileWidgets(data.mobileWidgets ?? null);
     subjectStatsAutoFitEnabledRef.current = false;
     setSidebarCollapsed(data.sidebarCollapsed);
     alarms.replace(data.alarms, data.alarmSound);
@@ -2439,7 +2645,7 @@ function App() {
       ? Math.floor(now / 10000)
       : 0;
   useEffect(() => {
-    if (!storageReady) return;
+    if (!storageReady || dragInteractionActive || titleResizeActive) return;
 
     const timeoutId = window.setTimeout(() => {
       setStorageStatus("saving");
@@ -2458,7 +2664,13 @@ function App() {
     }, 350);
 
     return () => window.clearTimeout(timeoutId);
-  }, [activeSessionCheckpoint, backup, storageReady]);
+  }, [
+    activeSessionCheckpoint,
+    backup,
+    dragInteractionActive,
+    storageReady,
+    titleResizeActive,
+  ]);
 
   const themeStyle = {
     "--bg-color": themeColors.background,
@@ -2536,6 +2748,160 @@ function App() {
         className={`main-sidebar${sidebarCollapsed ? " collapsed" : ""}`}
         aria-label="사이드바 메뉴"
       >
+        <nav className="mobile-top-nav" aria-label="상단 메뉴" ref={mobileNavRef}>
+          <button
+            type="button"
+            className="mobile-top-nav-brand"
+            aria-label="DE:LOG 플래너로 이동"
+            onClick={() => {
+              setMainView("planner");
+              setOpenMobileNavGroup(null);
+            }}
+          >
+            <span className="mobile-top-nav-brand-mark" aria-hidden="true">
+              D:L
+            </span>
+            <span className="mobile-top-nav-brand-name">DE:LOG</span>
+          </button>
+          <div className="mobile-top-nav-groups">
+            <div className="mobile-top-nav-group">
+              <button
+                type="button"
+                className="mobile-top-nav-trigger"
+                aria-haspopup="menu"
+                aria-expanded={openMobileNavGroup === "decorate"}
+                onClick={() =>
+                  setOpenMobileNavGroup((group) =>
+                    group === "decorate" ? null : "decorate",
+                  )
+                }
+              >
+                <svg className="sidebar-svg" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
+                </svg>
+                꾸미기
+                <span aria-hidden="true">▾</span>
+              </button>
+              {openMobileNavGroup === "decorate" && (
+                <div className="mobile-top-nav-menu" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="mobile-top-nav-item"
+                    onClick={() => {
+                      setSettingsPanel("appearance");
+                      setOpenMobileNavGroup(null);
+                    }}
+                  >
+                    테마
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="mobile-top-nav-item"
+                    onClick={() => {
+                      setSettingsPanel("widgets");
+                      setOpenMobileNavGroup(null);
+                    }}
+                  >
+                    위젯
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="mobile-top-nav-item"
+                    onClick={() => {
+                      setPaneNotice("꾸미기");
+                      setOpenMobileNavGroup(null);
+                    }}
+                  >
+                    꾸미기
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="mobile-top-nav-group mobile-top-nav-group-tools">
+              <button
+                type="button"
+                className="mobile-top-nav-trigger"
+                aria-haspopup="menu"
+                aria-expanded={openMobileNavGroup === "tools"}
+                onClick={() =>
+                  setOpenMobileNavGroup((group) =>
+                    group === "tools" ? null : "tools",
+                  )
+                }
+              >
+                <svg className="sidebar-svg" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                집중 도구
+                <span aria-hidden="true">▾</span>
+              </button>
+              {openMobileNavGroup === "tools" && (
+                <div className="mobile-top-nav-menu" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="mobile-top-nav-item"
+                    onClick={() => {
+                      setPaneNotice("백색소음");
+                      setOpenMobileNavGroup(null);
+                    }}
+                  >
+                    백색소음
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="mobile-top-nav-item"
+                    onClick={() => {
+                      setPaneNotice("알람");
+                      setOpenMobileNavGroup(null);
+                    }}
+                  >
+                    알람
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="mobile-top-nav-item"
+                    disabled
+                    title="추후 제공 예정"
+                  >
+                    스터디룸
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="mobile-top-nav-item"
+                    onClick={() => {
+                      setFocusSetupOpen(true);
+                      setOpenMobileNavGroup(null);
+                    }}
+                  >
+                    집중 모드
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="mobile-top-nav-account"
+            onClick={() => {
+              setPaneNotice("계정");
+              setOpenMobileNavGroup(null);
+            }}
+          >
+            <svg className="sidebar-svg" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            계정
+          </button>
+        </nav>
         <div className="sidebar-top-group">
           <button
             type="button"
@@ -2641,6 +3007,7 @@ function App() {
             onSelect={selectPlacedItem}
             onDeselect={deselectPlacedItems}
             onUpdate={updatePlacedItem}
+            onInteractionChange={setDragInteractionActive}
             onDrop={finishPlacedItemDrag}
             onDelete={(id) =>
               setPlacedItems((previous) =>
@@ -2709,7 +3076,7 @@ function App() {
                 width: workspaceViewportSize.width
                   ? `${workspaceMetrics.width}px`
                   : undefined,
-                height: workspaceViewportSize.height
+                height: !isMobileLayout && workspaceViewportSize.height
                   ? `${workspaceMetrics.height}px`
                   : undefined,
               }}
@@ -2733,6 +3100,7 @@ function App() {
                 onSelect={selectPlacedItem}
                 onDeselect={deselectPlacedItems}
                 onUpdate={updatePlacedItem}
+                onInteractionChange={setDragInteractionActive}
                 onDrop={finishPlacedItemDrag}
                 onPlace={placePendingItem}
                 onPlacementUpdate={(patch) =>
@@ -2747,24 +3115,32 @@ function App() {
                   )
                 }
               />
-              {Object.values(widgets)
+              {Object.values(renderedWidgets)
                 .filter((widget) => widget.visible && widget.id !== "room")
                 .map((widget) => (
                   <article
                     key={widget.id}
                     className={`widget-card${widget.hero ? " hero-widget" : ""}${widget.minimized ? " minimized" : ""}${widget.id === "studyTime" ? " study-time-widget-card" : ""}${widget.id === "focusSession" ? " focus-session-widget-card" : ""}${widget.id === "subjectStats" ? " subject-stats-widget-card" : ""}${widget.id === "calendar" ? " calendar-widget-card" : ""}${widget.id === "music" ? " music-widget-card" : ""}${widgetPointerActionRef.current?.id === widget.id ? " dragging-now" : ""}`}
-                    onPointerDownCapture={() => bringWidgetToFront(widget.id)}
-                    style={{
+                    onPointerDownCapture={
+                      isMobileLayout
+                        ? undefined
+                        : () => bringWidgetToFront(widget.id)
+                    }
+                    style={isMobileLayout ? undefined : {
                       left: `${widget.x}px`,
-                      top: `${widget.id === "memo" && shouldAutoPositionSubjectMemo ? subjectMemoTop : widget.y}px`,
+                      top: `${widget.y}px`,
                       width: `${widget.w}px`,
-                      height: `${widget.id === "subjectStats" && subjectStatsAutoFit ? subjectStatsDisplayHeight : widget.h}px`,
+                      height: `${widget.id === "subjectStats" && subjectStatsAutoFit ? Math.min(widget.h, subjectStatsDisplayHeight) : widget.h}px`,
                       zIndex: widget.zIndex,
                     }}
                   >
                     <header
                       className="widget-header"
-                      onPointerDown={(event) => startWidgetPointer(event, widget.id, "drag")}
+                      onPointerDown={
+                        isMobileLayout
+                          ? undefined
+                          : (event) => startWidgetPointer(event, widget.id, "drag")
+                      }
                     >
                       <button
                         type="button"
@@ -2772,13 +3148,7 @@ function App() {
                         aria-label={`${widget.title} ${widget.minimized ? "펼치기" : "접기"}`}
                         onPointerDown={(event) => event.stopPropagation()}
                         onClick={() =>
-                          setWidgets((previous) => ({
-                            ...previous,
-                            [widget.id]: {
-                              ...previous[widget.id],
-                              minimized: !previous[widget.id].minimized,
-                            },
-                          }))
+                          setWidgetMinimized(widget.id, !widget.minimized)
                         }
                       >
                         {widget.minimized ? "+" : "−"}
@@ -2856,7 +3226,7 @@ function App() {
                         />
                       )}
                     </div>
-                    {(widget.id === "calendar"
+                    {!isMobileLayout && (widget.id === "calendar"
                       ? (["tr", "r", "b"] as const)
                       : (["tr", "r", "t", "b"] as const)
                     ).map((direction) => (
@@ -2931,22 +3301,18 @@ function App() {
         </main>
       </div>
 
-      <nav className="mobile-dock" aria-label="Mobile Quick Switch">
+      <nav className="mobile-dock" aria-label="모바일 하단 내비게이션">
         {([
           ["planner", "플래너"],
-          ["records", "기록"],
           ["calendar", "캘린더"],
           ["diary", "일기"],
-          ["theme", "테마"],
         ] as const).map(([view, label]) => (
           <button
             key={view}
             type="button"
-            className={`mobile-dock-btn${(view === mainView || (view === "theme" && settingsPanel === "appearance")) ? " active" : ""}`}
-            onClick={() => {
-              if (view === "theme") setSettingsPanel("appearance");
-              else setMainView(view);
-            }}
+            className={`mobile-dock-btn${view === mainView || (view === "calendar" && mainView === "records") ? " active" : ""}`}
+            aria-current={view === mainView || (view === "calendar" && mainView === "records") ? "page" : undefined}
+            onClick={() => setMainView(view)}
           >
             <span>{label}</span>
           </button>

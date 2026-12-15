@@ -180,8 +180,10 @@
 
     html, body {
       width: 100%;
+      max-width: 100%;
       height: 100dvh;
       overflow: hidden;
+      overflow-x: hidden;
       font-family: var(--font-family);
       font-size: calc(16.5px * var(--font-scale));
       line-height: 1.5;
@@ -190,6 +192,12 @@
       text-shadow: var(--text-halo);
       background-color: var(--bg-color);
       transition: background-color 0.25s ease, color 0.22s ease, border-color 0.22s ease;
+    }
+    #root {
+      width: 100%;
+      max-width: 100%;
+      height: 100dvh;
+      overflow-x: hidden;
     }
 
     body.dark-bg {
@@ -608,9 +616,11 @@
     .main-column {
       flex: 1;
       min-width: 0;
+      max-width: 100%;
       height: 100%;
       display: flex;
       flex-direction: column;
+      overflow-x: hidden;
       padding: 14px 20px 16px 20px;
       gap: 12px;
       pointer-events: none;
@@ -690,16 +700,18 @@
       position: relative;
       flex: 1;
       width: 100%;
+      max-width: 100%;
       min-height: 0;
       display: flex;
       align-items: stretch;
       justify-content: flex-start;
       overflow: auto;
+      overflow-x: hidden;
       pointer-events: none;
     }
     .workspace-stage.planner-fixed-stage {
-      overflow: hidden;
-      overscroll-behavior: none;
+      overflow: auto;
+      overscroll-behavior: contain;
     }
 
     .view-section {
@@ -2588,7 +2600,7 @@
       flex-direction: column;
       overflow: hidden;
       contain: layout style;
-      transition: left 0.32s cubic-bezier(0.22, 1, 0.36, 1), top 0.32s cubic-bezier(0.22, 1, 0.36, 1), width 0.32s cubic-bezier(0.22, 1, 0.36, 1), height 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease, border-radius 0.18s ease, background 0.24s ease;
+      transition: box-shadow 0.2s ease, border-color 0.22s ease, border-radius 0.18s ease, background 0.24s ease;
     }
     .widget-card:hover {
       border-color: color-mix(in srgb, var(--accent-color) 42%, var(--border-subtle));
@@ -2596,6 +2608,10 @@
     }
     .widget-card.hero-widget {
       border-color: color-mix(in srgb, var(--accent-color) 32%, var(--border-subtle));
+    }
+    .widget-card.hero-widget.study-time-widget-card:not(:hover),
+    .widget-card.hero-widget.focus-session-widget-card:not(:hover) {
+      border-color: var(--border-subtle);
     }
     .widget-card.study-time-widget-card {
       container-name: study-time-widget;
@@ -2615,18 +2631,21 @@
     .widget-card.subject-stats-widget-card {
       container-name: subject-stats-widget;
     }
-    .widget-card.calendar-widget-card,
-    .widget-card.music-widget-card {
+    .widget-card.calendar-widget-card {
       min-height: 360px;
     }
+    .widget-card.music-widget-card {
+      min-height: 0;
+    }
     .widget-card.calendar-widget-card {
-      height: auto !important;
+      height: auto;
       min-height: 0;
       flex-shrink: 0;
     }
     .widget-card.calendar-widget-card .calendar-widget-body {
-      flex: 0 0 auto;
-      overflow: visible;
+      flex: 1 1 0;
+      min-height: 0;
+      overflow: auto;
     }
     .widget-card.minimized {
       height: auto !important;
@@ -2764,6 +2783,20 @@
       opacity: 0.55;
     }
     .widget-card.calendar-widget-card .resize-handle-r:hover {
+      opacity: 1;
+    }
+    .widget-card.music-widget-card .resize-handle-r {
+      width: 14px;
+      border-radius: 6px 0 0 6px;
+      background: color-mix(in srgb, var(--accent-color) 45%, transparent);
+      opacity: 0;
+      touch-action: none;
+      transition: opacity 0.16s ease;
+    }
+    .widget-card.music-widget-card:hover .resize-handle-r {
+      opacity: 0.55;
+    }
+    .widget-card.music-widget-card .resize-handle-r:hover {
       opacity: 1;
     }
     .resize-handle-t {
@@ -4696,6 +4729,7 @@
       align-items: center;
       gap: 14px;
       z-index: 9500;
+      pointer-events: auto;
       font-family: var(--ui-font);
     }
     .alarm-ring-banner.active {
@@ -4957,13 +4991,17 @@
       display: none;
     }
 
+    .mobile-top-nav {
+      display: none;
+    }
+
     @media (max-width: 960px) {
       .detail-split-grid {
         grid-template-columns: 1fr;
       }
     }
 
-    @media (max-width: 768px) {
+    @media (max-width: 600px) {
       .app-shell {
         flex-direction: column;
         pointer-events: auto;
@@ -4975,7 +5013,151 @@
         align-items: center;
         padding: 6px 8px;
         gap: 6px;
-        overflow-x: auto;
+        overflow: visible;
+        box-sizing: border-box;
+        z-index: 80;
+      }
+      .sidebar-top-group,
+      .sidebar-bottom-group {
+        display: none !important;
+      }
+      .mobile-top-nav {
+        position: relative;
+        z-index: 70;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
+        width: 100%;
+        min-width: 0;
+        min-height: 34px;
+        color: var(--accent-contrast);
+        white-space: nowrap;
+      }
+      .mobile-top-nav-brand {
+        display: inline-flex;
+        align-items: center;
+        flex: 0 0 auto;
+        gap: 6px;
+        min-width: 0;
+        padding: 2px 3px;
+        border: 0;
+        border-radius: 9px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      .mobile-top-nav-brand:hover {
+        background: rgba(255, 255, 255, 0.18);
+      }
+      .mobile-top-nav-brand-mark {
+        display: grid;
+        place-items: center;
+        width: 25px;
+        height: 25px;
+        flex: 0 0 auto;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.22);
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: -0.04em;
+      }
+      .mobile-top-nav-brand-name {
+        font-size: 13px;
+        font-weight: 900;
+        letter-spacing: 0.035em;
+      }
+      .mobile-top-nav-groups {
+        display: flex;
+        align-items: center;
+        flex: 0 0 auto;
+        min-width: 0;
+        gap: 4px;
+        margin-left: auto;
+      }
+      .mobile-top-nav-group {
+        position: relative;
+        min-width: 0;
+      }
+      .mobile-top-nav-trigger,
+      .mobile-top-nav-account {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        min-width: 0;
+        min-height: 34px;
+        padding: 6px 7px;
+        border: 1px solid transparent;
+        border-radius: 9px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .mobile-top-nav-trigger:hover,
+      .mobile-top-nav-trigger[aria-expanded="true"],
+      .mobile-top-nav-account:hover {
+        background: rgba(255, 255, 255, 0.18);
+      }
+      .mobile-top-nav-trigger > span {
+        font-size: 10px;
+        opacity: 0.8;
+      }
+      .mobile-top-nav-account {
+        flex: 0 0 auto;
+        margin-left: 2px;
+      }
+      .mobile-top-nav-menu {
+        position: absolute;
+        top: calc(100% + 7px);
+        left: 0;
+        z-index: 300;
+        display: flex;
+        flex-direction: column;
+        min-width: 142px;
+        max-width: calc(100vw - 16px);
+        max-height: min(60vh, 360px);
+        padding: 5px;
+        overflow-y: auto;
+        border: 1px solid rgba(17, 19, 24, 0.12);
+        border-radius: 11px;
+        background: #ffffff;
+        color: #202127;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.2);
+      }
+      .mobile-top-nav-group-tools .mobile-top-nav-menu {
+        right: 0;
+        left: auto;
+      }
+      .mobile-top-nav-item {
+        width: 100%;
+        min-height: 36px;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-size: 13px;
+        text-align: left;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .mobile-top-nav-item:hover:not(:disabled),
+      .mobile-top-nav-item:focus-visible {
+        outline: none;
+        background: #f3f4f6;
+      }
+      .mobile-top-nav-item:disabled {
+        color: #9ca3af;
+        cursor: not-allowed;
       }
       .sidebar-top-group,
       .sidebar-bottom-group {
@@ -5014,53 +5196,47 @@
         width: 100% !important;
         height: 100% !important;
         min-height: 0 !important;
-        overflow: hidden;
+        overflow: visible;
         padding: 4px;
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-template-rows: repeat(4, minmax(0, 1fr));
-        align-content: stretch;
-        gap: 7px;
+        display: block;
         pointer-events: auto;
       }
       .widget-card {
-        position: relative !important;
-        left: auto !important;
-        top: auto !important;
-        width: 100% !important;
-        height: auto !important;
         min-width: 0;
         min-height: 0 !important;
-      }
-      .widget-card.calendar-widget-card {
-        grid-row: span 2;
-      }
-      .widget-card.calendar-widget-card .calendar-widget-body {
-        flex: 1 1 0;
-        min-height: 0;
-        overflow: auto;
       }
       .widget-card .widget-body {
         min-height: 0;
         padding: 4px 6px;
       }
+      .widget-card.study-time-widget-card .today-clean-wrap > .today-time-goal-group,
+      .widget-card.study-time-widget-card .today-clean-wrap > .today-goal-divider,
+      .widget-card.study-time-widget-card .today-clean-wrap > .today-progress-group {
+        transform: translateY(12px);
+      }
       .widget-card.focus-session-widget-card {
         container-type: inline-size;
       }
       .widget-card .widget-body.focus-session-widget-body {
+        min-height: 340px;
+        padding: 8px 10px;
         overflow: visible;
+      }
+      .widget-card.focus-session-widget-card:not(.minimized) {
+        min-height: 400px !important;
       }
       .focus-timer-widget {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto auto auto;
         grid-template-areas:
-          "modes modes"
-          "ring subject"
-          "actions actions";
+          "modes"
+          "ring"
+          "subject"
+          "actions";
         justify-content: stretch;
-        align-content: stretch;
-        gap: 3px;
+        align-content: center;
+        gap: 7px;
       }
       .focus-timer-mode-tabs {
         grid-area: modes;
@@ -5068,78 +5244,81 @@
         padding: 2px;
       }
       .focus-timer-mode-tab {
-        min-height: 24px;
+        min-height: 30px;
         gap: 4px;
-        font-size: calc(0.61rem * var(--font-scale));
+        font-size: calc(0.68rem * var(--font-scale));
       }
       .focus-timer-mode-tab svg {
-        width: 12px;
-        height: 12px;
+        width: 14px;
+        height: 14px;
       }
       .focus-timer-ring {
         grid-area: ring;
         justify-self: center;
-        width: clamp(48px, 30cqi, 56px);
+        width: clamp(150px, 54cqi, 220px);
+        margin-top: 6px;
       }
       .focus-timer-time {
-        font-size: clamp(12px, 8cqi, 15px);
+        font-size: clamp(26px, 9cqi, 38px);
       }
       .focus-timer-ring.stopwatch .focus-timer-time {
-        font-size: clamp(10px, 6cqi, 12px);
+        font-size: clamp(21px, 7cqi, 30px);
       }
       .focus-timer-caption {
-        font-size: calc(0.49rem * var(--font-scale));
+        font-size: calc(0.56rem * var(--font-scale));
       }
       .focus-timer-duration-edit {
-        min-height: 12px;
-        font-size: calc(0.43rem * var(--font-scale));
+        min-height: 18px;
+        font-size: calc(0.52rem * var(--font-scale));
       }
       .focus-timer-duration-edit svg {
-        width: 8px;
-        height: 8px;
+        width: 10px;
+        height: 10px;
       }
       .focus-subject-accordion {
         grid-area: subject;
         width: 100%;
         max-width: none;
-        align-self: center;
+        justify-self: center;
       }
       .focus-subject-trigger {
-        min-height: 25px;
-        gap: 4px;
-        padding: 0 5px;
-        font-size: calc(0.58rem * var(--font-scale));
+        min-height: 30px;
+        gap: 5px;
+        padding: 0 7px;
+        font-size: calc(0.65rem * var(--font-scale));
       }
       .focus-subject-trigger > svg {
-        width: 12px;
-        height: 12px;
+        width: 14px;
+        height: 14px;
       }
       .focus-subject-dot {
-        width: 7px;
-        height: 7px;
+        width: 8px;
+        height: 8px;
       }
       .focus-timer-actions {
         grid-area: actions;
         width: 100%;
         flex-direction: row;
-        gap: 3px;
+        justify-content: center;
+        gap: 6px;
+        transform: translateY(6px);
       }
       .focus-timer-primary {
-        min-height: 25px;
-        width: 25px;
-        min-width: 25px;
-        flex: 0 0 25px;
+        min-height: 32px;
+        width: 32px;
+        min-width: 32px;
+        flex: 0 0 32px;
         border-radius: 8px;
       }
       .focus-timer-primary svg {
-        width: 12px;
-        height: 12px;
+        width: 15px;
+        height: 15px;
       }
       .focus-timer-reset {
-        min-height: 25px;
-        width: 25px;
-        min-width: 25px;
-        flex: 0 0 25px;
+        min-height: 32px;
+        width: 32px;
+        min-width: 32px;
+        flex: 0 0 32px;
         margin: 0;
         border: 1px solid var(--border-subtle);
         border-radius: 8px;
@@ -5158,8 +5337,20 @@
         min-height: max(38px, calc(31.5px * var(--font-scale) + 2px)) !important;
         height: auto !important;
       }
-      .resize-handle {
-        display: none !important;
+      .resize-handle-tr {
+        display: grid;
+        opacity: 0.8;
+      }
+      .widget-card .resize-handle-r {
+        display: block;
+        width: 12px;
+        background: color-mix(in srgb, var(--accent-color) 45%, transparent);
+        opacity: 0.6;
+      }
+      .widget-card .resize-handle-t,
+      .widget-card .resize-handle-b {
+        display: block;
+        height: 12px;
       }
       .ux-drawer {
         top: 54px;
@@ -5175,16 +5366,21 @@
       }
       .mobile-dock {
         display: grid;
-        grid-template-columns: repeat(5, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         align-items: center;
         height: 52px;
+        width: 100%;
         flex-shrink: 0;
         background: var(--accent-color);
-        padding: 0 4px;
+        padding: 0 8px;
+        box-sizing: border-box;
+        gap: 4px;
         z-index: 50;
         pointer-events: auto;
       }
       .mobile-dock-btn {
+        min-width: 0;
+        width: 100%;
         border: none;
         background: transparent;
         color: var(--accent-contrast);
@@ -5194,6 +5390,9 @@
         cursor: pointer;
         padding: 7px 2px;
         border-radius: 8px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
       .mobile-dock-btn.active {
         background: rgba(255, 255, 255, 0.24);
@@ -5202,6 +5401,32 @@
       .record-cal-cell {
         min-height: 54px;
         padding: 5px;
+      }
+    }
+
+    @media (max-width: 360px) {
+      .mobile-top-nav-groups {
+        gap: 1px;
+      }
+      .mobile-top-nav-brand {
+        gap: 4px;
+        padding-right: 1px;
+        padding-left: 1px;
+      }
+      .mobile-top-nav-brand-mark {
+        width: 23px;
+        height: 23px;
+        font-size: 10px;
+      }
+      .mobile-top-nav-brand-name {
+        font-size: 11px;
+      }
+      .mobile-top-nav-trigger,
+      .mobile-top-nav-account {
+        gap: 3px;
+        padding-right: 5px;
+        padding-left: 5px;
+        font-size: 11px;
       }
     }
 
@@ -7242,4 +7467,80 @@
     }
     .font-hover-dropdown:hover .font-dropdown-panel .font-list {
       overflow-y: auto;
+    }
+
+    @media (max-width: 600px) {
+      #view-calendar .subpage-scroll {
+        overflow-x: hidden;
+        overflow-y: auto;
+      }
+      #view-calendar .notion-cal-shell {
+        flex: 0 0 auto;
+        height: auto;
+        grid-template-rows: auto auto auto;
+      }
+      #view-calendar .notion-grid-body {
+        height: clamp(280px, 75vw, 360px);
+      }
+      .workspace-stage.planner-fixed-stage {
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+      }
+      .workspace-stage.planner-fixed-stage #view-home {
+        height: auto;
+        min-height: 100%;
+        overflow: visible;
+      }
+      .workspace-stage.planner-fixed-stage #view-home .glass-board {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 100% !important;
+        overflow: visible;
+      }
+      .workspace-stage.planner-fixed-stage #view-home .widget-card {
+        position: relative !important;
+        inset: auto !important;
+        left: auto !important;
+        top: auto !important;
+        right: auto !important;
+        bottom: auto !important;
+        width: 100% !important;
+        height: auto !important;
+        min-width: 0;
+        flex: 0 0 auto;
+      }
+      .workspace-stage.planner-fixed-stage #view-home .widget-card .widget-body {
+        flex: 0 0 auto;
+        overflow: visible;
+      }
+      .workspace-stage.planner-fixed-stage #view-home .widget-card.calendar-widget-card .calendar-widget-body {
+        flex: 0 0 auto;
+        overflow: visible;
+      }
+      .workspace-stage.planner-fixed-stage #view-home .focus-subject-options {
+        position: static;
+        max-height: none;
+        overflow: visible;
+      }
+      .workspace-stage.planner-fixed-stage #view-home .resize-handle-tr,
+      .workspace-stage.planner-fixed-stage #view-home .resize-handle-r,
+      .workspace-stage.planner-fixed-stage #view-home .resize-handle-t,
+      .workspace-stage.planner-fixed-stage #view-home .resize-handle-b {
+        display: none !important;
+      }
+    }
+
+    * {
+      scrollbar-width: none !important;
+      -ms-overflow-style: none !important;
+    }
+    ::-webkit-scrollbar {
+      display: none !important;
+      width: 0 !important;
+      height: 0 !important;
     }
