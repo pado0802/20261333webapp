@@ -382,10 +382,22 @@ export function FocusTimerWidget({
 
       <div className="focus-timer-actions">
         <button
+          className="focus-timer-reset"
+          type="button"
+          onClick={onReset}
+          aria-label="타이머 초기화 및 기록 저장"
+          title="초기화"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4.5 8V4.5M4.5 8H8M5.2 8a7.5 7.5 0 1 1-1 6" />
+          </svg>
+        </button>
+        <button
           className="focus-timer-primary"
           type="button"
           onClick={handleTimerPrimaryAction}
           aria-label={running ? "집중 타이머 일시정지" : paused ? "집중 타이머 이어하기" : "집중 타이머 시작"}
+          title={running ? "일시정지" : paused ? "이어하기" : "시작하기"}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             {running ? (
@@ -394,18 +406,6 @@ export function FocusTimerWidget({
               <path d="m8 5 11 7-11 7z" />
             )}
           </svg>
-          {running ? "일시정지" : paused ? "이어하기" : "시작하기"}
-        </button>
-        <button
-          className="focus-timer-reset"
-          type="button"
-          onClick={onReset}
-          aria-label="타이머 초기화 및 기록 저장"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4.5 8V4.5M4.5 8H8M5.2 8a7.5 7.5 0 1 1-1 6" />
-          </svg>
-          초기화
         </button>
       </div>
 

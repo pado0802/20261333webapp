@@ -3318,24 +3318,26 @@
     }
     .focus-timer-actions {
       display: flex;
-      width: min(100%, 260px);
+      width: 104px;
       flex: 0 0 auto;
-      flex-direction: column;
-      align-items: stretch;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
     }
     .focus-timer-primary {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      width: 43px;
+      min-width: 43px;
       min-height: 43px;
+      padding: 0;
       border: 1px solid var(--accent-color);
-      border-radius: 13px;
+      border-radius: 50%;
       background: var(--accent-color);
       color: var(--accent-contrast);
       font: inherit;
-      font-size: calc(0.84rem * var(--font-scale));
-      font-weight: 800;
       cursor: pointer;
       transition: filter 0.16s ease, transform 0.16s ease;
     }
@@ -3352,24 +3354,23 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
-      min-height: 27px;
-      margin-top: 5px;
-      border: 0;
-      border-top: 1px solid var(--border-subtle);
-      background: transparent;
+      width: 43px;
+      min-width: 43px;
+      min-height: 43px;
+      padding: 0;
+      border: 1px solid var(--border-subtle);
+      border-radius: 50%;
+      background: rgba(var(--card-rgb), 0.72);
       color: var(--text-sub);
       font: inherit;
-      font-size: calc(0.66rem * var(--font-scale));
-      font-weight: 650;
       cursor: pointer;
     }
     .focus-timer-reset:hover {
       color: var(--text-main);
     }
     .focus-timer-reset svg {
-      width: 13px;
-      height: 13px;
+      width: 17px;
+      height: 17px;
       fill: none;
       stroke: currentColor;
       stroke-width: 1.8;
@@ -3527,9 +3528,10 @@
       }
       .focus-timer-primary {
         min-height: 27px;
-        flex: 1;
+        width: 27px;
+        min-width: 27px;
+        flex: 0 0 27px;
         border-radius: 9px;
-        font-size: calc(0.69rem * var(--font-scale));
       }
       .focus-timer-primary svg {
         width: 13px;
@@ -3537,11 +3539,12 @@
       }
       .focus-timer-reset {
         min-height: 27px;
-        flex: 0 0 76px;
+        width: 27px;
+        min-width: 27px;
+        flex: 0 0 27px;
         margin: 0;
-        border-top: 0;
-        border-left: 1px solid var(--border-subtle);
-        font-size: calc(0.6rem * var(--font-scale));
+        border: 1px solid var(--border-subtle);
+        border-radius: 9px;
       }
     }
     .subject-total-segments .subject-total-segment-unassigned {
@@ -5041,10 +5044,10 @@
       }
       .focus-timer-primary {
         min-height: 25px;
-        flex: 1;
-        gap: 4px;
+        width: 25px;
+        min-width: 25px;
+        flex: 0 0 25px;
         border-radius: 8px;
-        font-size: calc(0.61rem * var(--font-scale));
       }
       .focus-timer-primary svg {
         width: 12px;
@@ -5052,11 +5055,12 @@
       }
       .focus-timer-reset {
         min-height: 25px;
-        flex: 0 0 58px;
+        width: 25px;
+        min-width: 25px;
+        flex: 0 0 25px;
         margin: 0;
-        border: 0;
-        border-left: 1px solid var(--border-subtle);
-        font-size: calc(0.55rem * var(--font-scale));
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
       }
       .widget-card .widget-header {
         min-height: 30px;
@@ -5682,15 +5686,19 @@
       border-left: 3px solid var(--accent-color);
     }
     .notion-holiday-bar {
-      font-size: 0.65rem;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      font-size: 0.62rem;
       font-weight: 700;
-      padding: 1px 5px;
+      padding: 2px 5px;
       border-radius: 4px;
       background: rgba(235, 87, 87, 0.12);
       color: #e11d48;
-      white-space: nowrap;
+      line-height: 1.25;
+      white-space: normal;
       overflow: hidden;
-      text-overflow: ellipsis;
+      overflow-wrap: anywhere;
     }
     .notion-detail-drawer {
       padding: 11px 16px;
@@ -5731,6 +5739,11 @@
       overflow-wrap: anywhere;
       overflow: hidden;
       padding: clamp(3px, 0.75vh, 7px) clamp(3px, 0.65vw, 8px);
+    }
+    #view-calendar .notion-day-cell.empty-other-month {
+      background: rgba(var(--card-rgb), 0.38);
+      cursor: default;
+      pointer-events: none;
     }
     #view-calendar .notion-day-header {
       min-width: 0;

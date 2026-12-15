@@ -85,10 +85,8 @@ export function CalendarView({
   const [selectedHighlight, setSelectedHighlight] = useState("transparent");
   const [stylePickerOpen, setStylePickerOpen] = useState(false);
   const [year, monthNumber] = month.split("-").map(Number);
-  const previousHolidays = useKoreanHolidays(year - 1);
   const holidaysInYear = useKoreanHolidays(year);
-  const nextHolidays = useKoreanHolidays(year + 1);
-  const holidays = { ...previousHolidays, ...holidaysInYear, ...nextHolidays };
+  const holidays = holidaysInYear;
   const monthDate = new Date(year, monthNumber - 1, 1);
   const firstDay = monthDate.getDay();
   const daysInMonth = new Date(year, monthNumber, 0).getDate();
@@ -106,9 +104,9 @@ export function CalendarView({
 
   function changeMonth(amount: number) {
     const next = new Date(year, monthNumber - 1 + amount, 1);
-    onChangeMonth(
-      `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`,
-    );
+    const nextMonth = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
+    onChangeMonth(nextMonth);
+    onSelectDate(dateKey(next.getFullYear(), next.getMonth() + 1, 1));
   }
 
   function selectCalendarDate(date: string) {
@@ -157,49 +155,57 @@ export function CalendarView({
     return (
       <div
         key={date}
-        className={classes}
-        role="button"
-        tabIndex={0}
-        aria-pressed={date === selectedDate}
-        onClick={() => selectCalendarDate(date)}
-        onKeyDown={(event) => handleCellKeyDown(event, date)}
+        className={`${classes}${isOtherMonth ? " empty-other-month" : ""}`}
+        role={isOtherMonth ? undefined : "button"}
+        tabIndex={isOtherMonth ? -1 : 0}
+        aria-pressed={isOtherMonth ? undefined : date === selectedDate}
+        onClick={isOtherMonth ? undefined : () => selectCalendarDate(date)}
+        onKeyDown={isOtherMonth ? undefined : (event) => handleCellKeyDown(event, date)}
       >
-        <div className="notion-day-header">
-          <span
-            className={`notion-day-num${cellDate.getDate() === 1 ? " month-day-num" : ""}`}
-          >
-            {cellDate.getDate() === 1
-              ? `${cellDate.getMonth() + 1}/${cellDate.getDate()}`
-              : cellDate.getDate()}
-          </span>
-          {(studySecondsByDate[date] ?? 0) > 0 && (
-            <span className="notion-study-pill">
-              {formatHoursMinutes(studySecondsByDate[date])}
-            </span>
-          )}
-        </div>
-          {holiday && <div className="notion-holiday-bar">{holiday}</div>}
-        {memos.slice(0, 3).map((memo) => (
-          <div
-            className="notion-event-bar"
-            key={memo.id}
-            style={{
-              color: getMemoTextColor(memo),
-              background:
-                memo.highlight && memo.highlight !== "transparent"
-                  ? memo.highlight
-                  : `color-mix(in srgb, ${getMemoTextColor(memo)} 12%, rgba(var(--card-rgb), 0.96))`,
-              borderLeftColor: getMemoTextColor(memo),
-            }}
-            title={memo.text}
-          >
-            {memo.text}
-          </div>
-        ))}
-        {memos.length > 3 && (
-          <div style={{ fontSize: "0.64rem", fontWeight: 700, color: "var(--text-sub)", paddingLeft: 4 }}>
-            +{memos.length - 3}개 더보기
-          </div>
+        {!isOtherMonth && (
+          <>
+            <div className="notion-day-header">
+              <span
+                className={`notion-day-num${cellDate.getDate() === 1 ? " month-day-num" : ""}`}
+              >
+                {cellDate.getDate() === 1
+                  ? `${cellDate.getMonth() + 1}/${cellDate.getDate()}`
+                  : cellDate.getDate()}
+              </span>
+              {(studySecondsByDate[date] ?? 0) > 0 && (
+                <span className="notion-study-pill">
+                  {formatHoursMinutes(studySecondsByDate[date])}
+                </span>
+              )}
+            </div>
+            {holiday && (
+              <div className="notion-holiday-bar" title={holiday}>
+                {holiday}
+              </div>
+            )}
+            {memos.slice(0, 3).map((memo) => (
+              <div
+                className="notion-event-bar"
+                key={memo.id}
+                style={{
+                  color: getMemoTextColor(memo),
+                  background:
+                    memo.highlight && memo.highlight !== "transparent"
+                      ? memo.highlight
+                      : `color-mix(in srgb, ${getMemoTextColor(memo)} 12%, rgba(var(--card-rgb), 0.96))`,
+                  borderLeftColor: getMemoTextColor(memo),
+                }}
+                title={memo.text}
+              >
+                {memo.text}
+              </div>
+            ))}
+            {memos.length > 3 && (
+              <div style={{ fontSize: "0.64rem", fontWeight: 700, color: "var(--text-sub)", paddingLeft: 4 }}>
+                +{memos.length - 3}개 더보기
+              </div>
+            )}
+          </>
         )}
       </div>
     );
