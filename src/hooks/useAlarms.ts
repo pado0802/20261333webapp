@@ -112,17 +112,18 @@ export function useAlarms() {
 
   const stop = useCallback(() => {
     const ringingIds = ringingAlarmIdsRef.current;
+    const ringingIdSet = new Set(ringingIds);
     ringingAlarmIdsRef.current = [];
     stopPlayback();
     setRingingLabel("");
-    if (ringingIds.length > 0) {
-      const ringingIdSet = new Set(ringingIds);
-      setAlarms((current) =>
-        current.map((alarm) =>
-          ringingIdSet.has(alarm.id) ? { ...alarm, enabled: false } : alarm,
-        ),
-      );
-    }
+    lastTriggeredMinuteRef.current = "";
+    setAlarms((current) =>
+      current.map((alarm) =>
+        ringingIdSet.size > 0 && ringingIdSet.has(alarm.id)
+          ? { ...alarm, enabled: false }
+          : alarm,
+      ),
+    );
   }, [stopPlayback]);
 
   const play = useCallback((sound: AlarmSound, repeat = true) => {

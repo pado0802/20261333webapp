@@ -161,7 +161,7 @@ type FocusTimerWidgetProps = {
   onModeChange: (mode: TimerMode) => void;
   onTimerMinutesChange: (minutes: number) => void;
   onSelectSubject: (subject: string) => void;
-  onToggleSession: () => void;
+  onToggleSession: (durationMinutes?: number) => void;
   onReset: () => void;
 };
 
@@ -232,6 +232,7 @@ export function FocusTimerWidget({
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180) return;
     onTimerMinutesChange(minutes);
     timerSettingsRef.current?.close();
+    onToggleSession(minutes);
   }
 
   return (
@@ -248,17 +249,6 @@ export function FocusTimerWidget({
               aria-pressed={selectedMode === value}
               onClick={() => onModeChange(value)}
             >
-              {value === "timer" ? (
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="13" r="8" />
-                  <path d="M12 9v4l2.5 1.5M9 2h6M12 2v3M18 5l1.5 1.5" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="13" r="8" />
-                  <path d="M12 9v4l3 2M9 2h6M12 2v3" />
-                </svg>
-              )}
               {label}
             </button>
         ))}
@@ -292,17 +282,7 @@ export function FocusTimerWidget({
               : formatTime(remaining)}
           </strong>
           {selectedMode === "timer" && (
-            <button
-              type="button"
-              className="focus-timer-duration-edit"
-              onClick={openTimerSettings}
-              aria-label={`타이머 시간 변경, 현재 ${timerMinutes}분`}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m14 4 6 6M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" />
-              </svg>
-              {timerMinutes}분 설정
-            </button>
+            null
           )}
         </div>
       </div>
@@ -420,8 +400,9 @@ export function FocusTimerWidget({
         }}
       >
         <form className="focus-timer-settings-form" onSubmit={saveTimerSettings}>
-          <h2 id="focus-timer-settings-title">타이머 시간 설정</h2>
-          <label htmlFor="focus-timer-minutes">집중 시간</label>
+          <h2 id="focus-timer-settings-title" className="focus-timer-settings-title">
+            타이머 시간 설정
+          </h2>
           <div className="focus-timer-input-shell">
             <input
               ref={timerInputRef}
@@ -443,15 +424,37 @@ export function FocusTimerWidget({
               required
             />
             <span className="focus-timer-input-unit" aria-hidden="true">분</span>
+            <div className="focus-timer-stepper" aria-label="타이머 시간 조절">
+              <button
+                type="button"
+                aria-label="시간 증가"
+                onClick={() => {
+                  const next = Math.min(180, (Number(timerDraft) || 1) + 1);
+                  setTimerDraft(String(next));
+                }}
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4z" /></svg>
+              </button>
+              <button
+                type="button"
+                aria-label="시간 감소"
+                onClick={() => {
+                  const next = Math.max(1, (Number(timerDraft) || 1) - 1);
+                  setTimerDraft(String(next));
+                }}
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4z" /></svg>
+              </button>
+            </div>
           </div>
           <div className="focus-timer-settings-actions">
-            <button type="submit" className="primary">저장</button>
             <button
               type="button"
               onClick={() => timerSettingsRef.current?.close()}
             >
               취소
             </button>
+            <button type="submit" className="primary">시작</button>
           </div>
         </form>
       </dialog>

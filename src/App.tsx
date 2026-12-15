@@ -1121,7 +1121,7 @@ function App() {
     };
   }, [focusEndAt]);
 
-  function toggleSession() {
+  function toggleSession(durationMinutes?: number) {
     const changedAt = Date.now();
     if (activeSession) {
       if (activeSession.pausedAt !== undefined) {
@@ -1175,7 +1175,7 @@ function App() {
     if (sessionMode !== mode) setMode(sessionMode);
     const durationSeconds =
       sessionMode === "timer"
-        ? timerMinutes * 60
+        ? (durationMinutes ?? timerMinutes) * 60
         : 0;
     setActiveSession({
       startedAt: changedAt,
