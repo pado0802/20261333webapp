@@ -3618,6 +3618,17 @@
         border-radius: 9px;
       }
     }
+    @container focus-session-widget (min-width: 360px) and (max-height: 280px) {
+      .focus-timer-ring {
+        width: clamp(76px, min(28cqi, 44cqb), 132px);
+      }
+      .focus-timer-time {
+        font-size: clamp(20px, 8cqi, 32px);
+      }
+      .focus-timer-ring.stopwatch .focus-timer-time {
+        font-size: clamp(16px, 5.8cqi, 24px);
+      }
+    }
     .subject-total-segments .subject-total-segment-unassigned {
       background: var(--border-subtle);
     }
@@ -5737,7 +5748,7 @@
     }
     .notion-day-cell {
       min-height: 106px;
-      background: rgba(var(--card-rgb), 0.88);
+      background: #ffffff;
       padding: 7px 8px;
       display: flex;
       flex-direction: column;
@@ -5747,10 +5758,10 @@
       position: relative;
     }
     .notion-day-cell:hover {
-      background: color-mix(in srgb, var(--accent-color) 6%, rgba(var(--card-rgb), 0.96));
+      background: #ffffff;
     }
     .notion-day-cell.other-month {
-      background: #FFFFFF;
+      background: #f3f4f6;
       opacity: 1;
     }
     .notion-day-cell.selected-cell {
@@ -5784,8 +5795,8 @@
       padding: 0 4px;
       border-radius: 999px;
     }
-    .notion-day-cell.today-cell {
-      background: rgba(var(--card-rgb), 0.88);
+    .notion-day-cell.today-cell:not(.other-month) {
+      background: #ffffff;
     }
     .notion-day-cell.today-cell .notion-day-num {
       width: 24px !important;
@@ -5881,7 +5892,7 @@
       padding: clamp(3px, 0.75vh, 7px) 12px;
     }
     #view-calendar .notion-day-cell.empty-other-month {
-      background: #FFFFFF;
+      background: #f3f4f6;
       cursor: default;
       pointer-events: none;
     }
